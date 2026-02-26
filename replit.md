@@ -1,0 +1,64 @@
+# Consulting Firm Manager (CFM)
+
+## Overview
+A full-stack web application for managing a consulting operation with two entities:
+- **Strategic Public Safety Solutions LLC (SPS)** - Primary firm that contracts with external clients
+- **Mo Johnson Public Safety Advisors (MJPSA)** - S-Corp that provides consulting services to SPS only
+
+## Architecture
+- **Frontend**: React + TypeScript with Vite, Wouter routing, TanStack Query, Shadcn UI
+- **Backend**: Express.js + TypeScript
+- **Database**: PostgreSQL with Drizzle ORM
+- **Styling**: Tailwind CSS with Shadcn component library
+
+## Key Business Rules
+- External clients belong to SPS only
+- MJPSA invoices SPS only (internal invoices), never external clients
+- All work is attributable to an end client + project
+- Every time entry and expense records "performed/paid by" entity (SPS or MJPSA)
+
+## Database Schema
+- `clients` - SPS external clients with contact info and billing terms
+- `projects` - Projects under clients with status, contract type, budgets
+- `tasks` - Task items with due dates, priority, entity assignment
+- `time_entries` - Time tracking with billable flag, rate, performed_by_entity
+- `expenses` - Project expenses with reimbursable flag, paid_by_entity
+- `invoices` - External (SPS to client) and Internal (MJPSA to SPS)
+- `invoice_line_items` - Line items for invoices
+- `payments` - Payment records against invoices
+
+## File Structure
+```
+client/src/
+  components/app-sidebar.tsx  - Navigation sidebar
+  lib/formatters.ts           - Currency, date, status formatting
+  pages/
+    dashboard.tsx             - Overview with KPIs
+    clients.tsx               - CRM for SPS clients
+    projects.tsx              - Project management
+    tasks.tsx                 - Task tracking
+    time-tracking.tsx         - Time entry logging
+    expenses.tsx              - Expense tracking
+    invoices.tsx              - Invoice creation (external + internal)
+    payments.tsx              - Payment recording
+
+server/
+  db.ts                       - Database connection
+  storage.ts                  - Data access layer (DatabaseStorage)
+  routes.ts                   - API endpoints
+  seed.ts                     - Sample data seeding
+
+shared/
+  schema.ts                   - Drizzle schema + Zod insert schemas + types
+```
+
+## API Endpoints
+All prefixed with `/api/`:
+- `GET/POST /clients`, `GET/PATCH/DELETE /clients/:id`
+- `GET/POST /projects`, `GET/PATCH/DELETE /projects/:id`
+- `GET/POST /tasks`, `PATCH/DELETE /tasks/:id`
+- `GET/POST /time-entries`, `PATCH/DELETE /time-entries/:id`
+- `GET/POST /expenses`, `PATCH/DELETE /expenses/:id`
+- `GET/POST /invoices`, `GET/PATCH/DELETE /invoices/:id`
+- `GET/POST /payments`, `DELETE /payments/:id`
+- `GET /dashboard` - Aggregated dashboard stats

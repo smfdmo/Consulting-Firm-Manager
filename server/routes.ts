@@ -6,11 +6,208 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Dashboard
+  app.get("/api/dashboard", async (_req, res) => {
+    const stats = await storage.getDashboardStats();
+    res.json(stats);
+  });
+
+  // Clients
+  app.get("/api/clients", async (_req, res) => {
+    const data = await storage.getClients();
+    res.json(data);
+  });
+
+  app.get("/api/clients/:id", async (req, res) => {
+    const client = await storage.getClient(Number(req.params.id));
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    res.json(client);
+  });
+
+  app.post("/api/clients", async (req, res) => {
+    const client = await storage.createClient(req.body);
+    res.status(201).json(client);
+  });
+
+  app.patch("/api/clients/:id", async (req, res) => {
+    const client = await storage.updateClient(Number(req.params.id), req.body);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    res.json(client);
+  });
+
+  app.delete("/api/clients/:id", async (req, res) => {
+    await storage.deleteClient(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // Projects
+  app.get("/api/projects", async (_req, res) => {
+    const data = await storage.getProjects();
+    res.json(data);
+  });
+
+  app.get("/api/projects/:id", async (req, res) => {
+    const project = await storage.getProject(Number(req.params.id));
+    if (!project) return res.status(404).json({ message: "Project not found" });
+    res.json(project);
+  });
+
+  app.post("/api/projects", async (req, res) => {
+    const project = await storage.createProject(req.body);
+    res.status(201).json(project);
+  });
+
+  app.patch("/api/projects/:id", async (req, res) => {
+    const project = await storage.updateProject(Number(req.params.id), req.body);
+    if (!project) return res.status(404).json({ message: "Project not found" });
+    res.json(project);
+  });
+
+  app.delete("/api/projects/:id", async (req, res) => {
+    await storage.deleteProject(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // Tasks
+  app.get("/api/tasks", async (_req, res) => {
+    const data = await storage.getTasks();
+    res.json(data);
+  });
+
+  app.get("/api/tasks/project/:projectId", async (req, res) => {
+    const data = await storage.getTasksByProject(Number(req.params.projectId));
+    res.json(data);
+  });
+
+  app.post("/api/tasks", async (req, res) => {
+    const task = await storage.createTask(req.body);
+    res.status(201).json(task);
+  });
+
+  app.patch("/api/tasks/:id", async (req, res) => {
+    const task = await storage.updateTask(Number(req.params.id), req.body);
+    if (!task) return res.status(404).json({ message: "Task not found" });
+    res.json(task);
+  });
+
+  app.delete("/api/tasks/:id", async (req, res) => {
+    await storage.deleteTask(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // Time Entries
+  app.get("/api/time-entries", async (_req, res) => {
+    const data = await storage.getTimeEntries();
+    res.json(data);
+  });
+
+  app.post("/api/time-entries", async (req, res) => {
+    const entry = await storage.createTimeEntry(req.body);
+    res.status(201).json(entry);
+  });
+
+  app.patch("/api/time-entries/:id", async (req, res) => {
+    const entry = await storage.updateTimeEntry(Number(req.params.id), req.body);
+    if (!entry) return res.status(404).json({ message: "Time entry not found" });
+    res.json(entry);
+  });
+
+  app.delete("/api/time-entries/:id", async (req, res) => {
+    await storage.deleteTimeEntry(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // Expenses
+  app.get("/api/expenses", async (_req, res) => {
+    const data = await storage.getExpenses();
+    res.json(data);
+  });
+
+  app.post("/api/expenses", async (req, res) => {
+    const expense = await storage.createExpense(req.body);
+    res.status(201).json(expense);
+  });
+
+  app.patch("/api/expenses/:id", async (req, res) => {
+    const expense = await storage.updateExpense(Number(req.params.id), req.body);
+    if (!expense) return res.status(404).json({ message: "Expense not found" });
+    res.json(expense);
+  });
+
+  app.delete("/api/expenses/:id", async (req, res) => {
+    await storage.deleteExpense(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // Invoices
+  app.get("/api/invoices", async (_req, res) => {
+    const data = await storage.getInvoices();
+    res.json(data);
+  });
+
+  app.get("/api/invoices/:id", async (req, res) => {
+    const invoice = await storage.getInvoice(Number(req.params.id));
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    const lineItems = await storage.getInvoiceLineItems(invoice.id);
+    const pmts = await storage.getPaymentsByInvoice(invoice.id);
+    res.json({ ...invoice, lineItems, payments: pmts });
+  });
+
+  app.post("/api/invoices", async (req, res) => {
+    const { lineItems, ...invoiceData } = req.body;
+    const invoice = await storage.createInvoice(invoiceData);
+    if (lineItems && Array.isArray(lineItems)) {
+      for (const item of lineItems) {
+        await storage.createInvoiceLineItem({ ...item, invoiceId: invoice.id });
+      }
+    }
+    res.status(201).json(invoice);
+  });
+
+  app.patch("/api/invoices/:id", async (req, res) => {
+    const { lineItems, ...invoiceData } = req.body;
+    const invoice = await storage.updateInvoice(Number(req.params.id), invoiceData);
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    if (lineItems && Array.isArray(lineItems)) {
+      await storage.deleteInvoiceLineItems(invoice.id);
+      for (const item of lineItems) {
+        await storage.createInvoiceLineItem({ ...item, invoiceId: invoice.id });
+      }
+    }
+    res.json(invoice);
+  });
+
+  app.delete("/api/invoices/:id", async (req, res) => {
+    await storage.deleteInvoice(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // Payments
+  app.get("/api/payments", async (_req, res) => {
+    const data = await storage.getPayments();
+    res.json(data);
+  });
+
+  app.post("/api/payments", async (req, res) => {
+    const payment = await storage.createPayment(req.body);
+    // Update invoice status if fully paid
+    const invoice = await storage.getInvoice(payment.invoiceId);
+    if (invoice) {
+      const allPayments = await storage.getPaymentsByInvoice(invoice.id);
+      const totalPaid = allPayments.reduce((s, p) => s + parseFloat(p.amount || "0"), 0);
+      const invoiceTotal = parseFloat(invoice.total || "0");
+      if (totalPaid >= invoiceTotal) {
+        await storage.updateInvoice(invoice.id, { status: "paid" });
+      }
+    }
+    res.status(201).json(payment);
+  });
+
+  app.delete("/api/payments/:id", async (req, res) => {
+    await storage.deletePayment(Number(req.params.id));
+    res.status(204).send();
+  });
 
   return httpServer;
 }
