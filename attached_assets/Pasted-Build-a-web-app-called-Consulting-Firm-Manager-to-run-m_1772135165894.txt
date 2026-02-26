@@ -1,0 +1,26 @@
+Build a web app called Consulting Firm Manager to run my entire consulting operation. I operate two related entities: Strategic Public Safety Solutions LLC (SPS) is the primary firm that contracts with external clients, and Mo Johnson Public Safety Advisors (MJPSA) is my S-Corp that only provides consulting services to SPS. The app must track clients, projects, work, time, expenses, documents, and billing for both entities, including the internal subcontract relationship.
+Core rules
+External clients belong to SPS.
+MJPSA never invoices external clients, it invoices SPS only.
+All work must be attributable to an end client + project, even if performed by MJPSA.
+Every time entry and expense must record “performed/paid by” entity (SPS or MJPSA).
+Features
+Dashboard: active projects, hours this week/month by entity, unbilled time, open/overdue invoices, upcoming deadlines, retainer/budget status.
+CRM: create SPS clients, contacts, notes, contract status, billing details.
+Projects: create projects under clients, status (pipeline/active/on hold/closed), contract type (hourly/flat/retainer/NTE), budgets/rates, milestones, deliverables, tags.
+Tasks & Deliverables: task list with due dates, priority, status, entity assignment (SPS/MJPSA), recurring tasks.
+Time tracking: timer + manual entries with date, duration, description, project/task, billable flag, rate, performed_by_entity.
+Expenses: amount, date, vendor, category, project, reimbursable flag, receipt upload, paid_by_entity.
+Invoicing (2 types):
+SPS External Invoice: bill external client using selected billable time (SPS and/or MJPSA work) + reimbursable expenses + flat fee items. Generate PDF. Track status (draft/sent/paid/overdue).
+MJPSA Internal Invoice to SPS: invoice SPS for MJPSA time/expenses, grouped by end client/project. Generate PDF. Track status.
+Payments: record full/partial payments, method, date, notes.
+Reports + Export: revenue by month (SPS external), internal billings (MJPSA to SPS), project profitability (SPS billed minus MJPSA cost minus expenses), unbilled hours, time by client/project/entity. Export CSV.
+Document storage: upload/attach files to clients/projects (contracts, proposals, deliverables), searchable by name/tags.
+Tech
+Backend: Python FastAPI
+DB: PostgreSQL (or SQLite for MVP), SQLAlchemy
+Frontend: simple responsive UI (templates or React)
+Auth: single-user login acceptable, structure for future multi-user
+PDF invoice generation, caching, and basic validation.
+Deliver a working app with clean UI, seeded sample data, and README setup instructions.
