@@ -546,7 +546,7 @@ function ClientProjectForm({ clientId, onSuccess }: { clientId: number; onSucces
         </div>
         <div className="grid grid-cols-3 gap-3">
           <FormField control={form.control} name="budgetAmount" render={({ field }) => (
-            <FormItem><FormLabel>Budget</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl></FormItem>
+            <FormItem><FormLabel>Contracted Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl></FormItem>
           )} />
           <FormField control={form.control} name="hourlyRate" render={({ field }) => (
             <FormItem><FormLabel>Hourly Rate</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl></FormItem>

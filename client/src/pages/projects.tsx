@@ -129,7 +129,7 @@ function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; proje
         </div>
         <div className="grid grid-cols-3 gap-4">
           <FormField control={form.control} name="budgetAmount" render={({ field }) => (
-            <FormItem><FormLabel>Budget</FormLabel><FormControl><Input type="number" step="0.01" {...field} data-testid="input-budget" /></FormControl></FormItem>
+            <FormItem><FormLabel>Contracted Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} data-testid="input-budget" /></FormControl></FormItem>
           )} />
           <FormField control={form.control} name="hourlyRate" render={({ field }) => (
             <FormItem><FormLabel>Hourly Rate</FormLabel><FormControl><Input type="number" step="0.01" {...field} data-testid="input-rate" /></FormControl></FormItem>
@@ -564,7 +564,7 @@ export default function Projects() {
                     {project.description && <p className="text-sm text-muted-foreground line-clamp-1">{project.description}</p>}
                     <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
                       {project.budgetAmount && (
-                        <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatCurrency(project.budgetAmount)} budget</span>
+                        <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatCurrency(project.budgetAmount)} contracted</span>
                       )}
                       {project.monthlyBillingAmount && (
                         <span className="flex items-center gap-1">
