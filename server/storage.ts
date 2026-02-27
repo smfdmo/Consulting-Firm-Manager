@@ -52,6 +52,11 @@ export interface IStorage {
   updateAssociateInvoice(id: number, data: Partial<InsertAssociateInvoice>): Promise<AssociateInvoice | undefined>;
   deleteAssociateInvoice(id: number): Promise<void>;
 
+  getClientByPortalToken(token: string): Promise<Client | undefined>;
+  getTodayPanel(): Promise<any>;
+  getPortalData(clientId: number): Promise<any>;
+  getDashboardStats(): Promise<any>;
+
   getTasks(): Promise<Task[]>;
   getTasksByProject(projectId: number): Promise<Task[]>;
   createTask(data: InsertTask): Promise<Task>;
@@ -339,6 +344,123 @@ export class DatabaseStorage implements IStorage {
 
   async deletePayment(id: number): Promise<void> {
     await db.delete(payments).where(eq(payments.id, id));
+  }
+
+  async getClientByPortalToken(token: string): Promise<Client | undefined> {
+    const [client] = await db.select().from(clients).where(eq(clients.portalToken, token));
+    return client;
+  }
+
+  async getTodayPanel(): Promise<any> {
+    const now = new Date();
+    const todayStr = now.toISOString().split("T")[0];
+
+    const allTasks = await db.select().from(tasks);
+    const allProjects = await db.select().from(projects);
+    const allInvoices = await db.select().from(invoices);
+    const allAssocInvoices = await db.select().from(associateInvoices);
+    const allAssignments = await db.select().from(projectAssignments);
+    const allClients = await db.select().from(clients);
+    const allTimeEntries = await db.select().from(timeEntries);
+
+    const tasksDueToday = allTasks.filter(t => t.dueDate === todayStr && t.status !== "done");
+    const tasksOverdue = allTasks.filter(t => t.dueDate && t.dueDate < todayStr && t.status !== "done");
+    const tasksUpcoming = allTasks
+      .filter(t => t.dueDate && t.dueDate > todayStr && t.dueDate <= this.addDays(todayStr, 7) && t.status !== "done")
+      .sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""));
+
+    const projectMap = Object.fromEntries(allProjects.map(p => [p.id, p]));
+    const clientMap = Object.fromEntries(allClients.map(c => [c.id, c.name]));
+
+    const enrichTask = (t: any) => ({
+      ...t,
+      projectName: projectMap[t.projectId]?.name || "Unknown",
+      clientName: clientMap[projectMap[t.projectId]?.clientId || 0] || "Unknown",
+    });
+
+    const pendingApprovals = allAssocInvoices.filter(i => i.status === "pending");
+
+    const activeProjects = allProjects.filter(p => p.status === "active");
+    const assignedProjectIds = new Set(allAssignments.map(a => a.projectId));
+    const staffingGaps = activeProjects.filter(p => !assignedProjectIds.has(p.id)).map(p => ({
+      ...p,
+      clientName: clientMap[p.clientId] || "Unknown",
+    }));
+
+    const overdueInvoices = allInvoices.filter(i =>
+      (i.status === "sent" || i.status === "overdue") && i.dueDate && i.dueDate < todayStr
+    );
+
+    const projectsEndingSoon = activeProjects
+      .filter(p => p.endDate && p.endDate >= todayStr && p.endDate <= this.addDays(todayStr, 14))
+      .map(p => ({ ...p, clientName: clientMap[p.clientId] || "Unknown" }));
+
+    let hoursToday = 0;
+    for (const entry of allTimeEntries) {
+      if (entry.date === todayStr) hoursToday += parseFloat(entry.duration || "0");
+    }
+
+    const alerts: Array<{ type: string; message: string; severity: string }> = [];
+    if (tasksOverdue.length > 0) alerts.push({ type: "tasks", message: `${tasksOverdue.length} overdue task${tasksOverdue.length > 1 ? "s" : ""}`, severity: "high" });
+    if (overdueInvoices.length > 0) alerts.push({ type: "invoices", message: `${overdueInvoices.length} overdue invoice${overdueInvoices.length > 1 ? "s" : ""}`, severity: "high" });
+    if (staffingGaps.length > 0) alerts.push({ type: "staffing", message: `${staffingGaps.length} active project${staffingGaps.length > 1 ? "s" : ""} with no assigned associates`, severity: "medium" });
+    if (pendingApprovals.length > 0) alerts.push({ type: "approvals", message: `${pendingApprovals.length} associate invoice${pendingApprovals.length > 1 ? "s" : ""} awaiting approval`, severity: "medium" });
+    if (projectsEndingSoon.length > 0) alerts.push({ type: "projects", message: `${projectsEndingSoon.length} project${projectsEndingSoon.length > 1 ? "s" : ""} ending within 2 weeks`, severity: "low" });
+
+    return {
+      tasksDueToday: tasksDueToday.map(enrichTask),
+      tasksOverdue: tasksOverdue.map(enrichTask),
+      tasksUpcoming: tasksUpcoming.slice(0, 10).map(enrichTask),
+      pendingApprovals,
+      staffingGaps,
+      overdueInvoices,
+      projectsEndingSoon,
+      hoursToday: Math.round(hoursToday * 100) / 100,
+      alerts,
+    };
+  }
+
+  private addDays(dateStr: string, days: number): string {
+    const d = new Date(dateStr + "T00:00:00");
+    d.setDate(d.getDate() + days);
+    return d.toISOString().split("T")[0];
+  }
+
+  async getPortalData(clientId: number): Promise<any> {
+    const client = await this.getClient(clientId);
+    if (!client) return null;
+
+    const clientProjects = await this.getProjectsByClient(clientId);
+    const clientInvoices = await db.select().from(invoices).where(eq(invoices.clientId, clientId)).orderBy(desc(invoices.date));
+    const clientContacts = await this.getContactsByClient(clientId);
+
+    const invoiceIds = clientInvoices.map(i => i.id);
+    let clientPayments: any[] = [];
+    if (invoiceIds.length > 0) {
+      const allPayments = await db.select().from(payments);
+      clientPayments = allPayments.filter(p => invoiceIds.includes(p.invoiceId));
+    }
+
+    const totalInvoiced = clientInvoices.reduce((s, i) => s + parseFloat(i.total || "0"), 0);
+    const totalPaid = clientPayments.reduce((s, p) => s + parseFloat(p.amount || "0"), 0);
+    const outstanding = totalInvoiced - totalPaid;
+
+    return {
+      client: { name: client.name, contactName: client.contactName, website: client.website },
+      projects: clientProjects.map(p => ({
+        id: p.id, name: p.name, status: p.status, description: p.description,
+        startDate: p.startDate, endDate: p.endDate,
+      })),
+      invoices: clientInvoices.map(i => ({
+        id: i.id, invoiceNumber: i.invoiceNumber, date: i.date, dueDate: i.dueDate,
+        status: i.status, total: i.total,
+      })),
+      payments: clientPayments.map(p => ({
+        id: p.id, date: p.date, amount: p.amount, method: p.method,
+      })),
+      contacts: clientContacts,
+      summary: { totalInvoiced, totalPaid, outstanding },
+    };
   }
 
   async getDashboardStats(): Promise<any> {

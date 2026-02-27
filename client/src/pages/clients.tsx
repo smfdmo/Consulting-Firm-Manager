@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus } from "lucide-react";
+import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon } from "lucide-react";
 import { getStatusColor } from "@/lib/formatters";
 import type { Client, Contact } from "@shared/schema";
 import apTritonLogo from "@assets/image_1772154110057.jpeg";
@@ -384,6 +384,28 @@ export default function Clients() {
     },
   });
 
+  const generatePortalMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("POST", `/api/clients/${id}/generate-portal-token`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
+      toast({ title: "Portal link generated" });
+    },
+  });
+
+  const revokePortalMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/clients/${id}/portal-token`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
+      toast({ title: "Portal link revoked" });
+    },
+  });
+
+  function copyPortalLink(token: string) {
+    const url = `${window.location.origin}/portal/${token}`;
+    navigator.clipboard.writeText(url);
+    toast({ title: "Portal link copied to clipboard" });
+  }
+
   const filtered = clients.filter(c =>
     c.name.toLowerCase().includes(search.toLowerCase())
   );
@@ -503,7 +525,7 @@ export default function Clients() {
                     </div>
                   )}
 
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-2 pt-1 flex-wrap">
                     <Dialog open={editClient?.id === client.id} onOpenChange={(open) => !open && setEditClient(null)}>
                       <DialogTrigger asChild>
                         <Button variant="outline" size="sm" onClick={() => setEditClient(client)} data-testid={`button-edit-client-${client.id}`}>
@@ -523,6 +545,36 @@ export default function Clients() {
                     >
                       Delete
                     </Button>
+                    {client.portalToken ? (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => copyPortalLink(client.portalToken!)}
+                          data-testid={`button-copy-portal-${client.id}`}
+                        >
+                          <Copy className="w-3.5 h-3.5 mr-1" />Portal Link
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => revokePortalMutation.mutate(client.id)}
+                          className="text-muted-foreground"
+                          data-testid={`button-revoke-portal-${client.id}`}
+                        >
+                          Revoke
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => generatePortalMutation.mutate(client.id)}
+                        data-testid={`button-generate-portal-${client.id}`}
+                      >
+                        <LinkIcon className="w-3.5 h-3.5 mr-1" />Portal
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>

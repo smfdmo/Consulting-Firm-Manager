@@ -18,7 +18,7 @@ A full-stack web application for managing a consulting operation with two entiti
 - Every time entry and expense records "performed/paid by" entity (SPS or MJPSA)
 
 ## Database Schema
-- `clients` - SPS external clients with contact info, billing terms, logos
+- `clients` - SPS external clients with contact info, billing terms, logos, portalToken
 - `contacts` - Multiple contacts per client with name, title, email, phone, isPrimary flag
 - `associates` - Independent contractors and company owners with role, entity, contact info, photo
 - `projects` - Projects under clients with status, contract type, budgets, monthlyBillingAmount
@@ -46,6 +46,8 @@ client/src/
   lib/formatters.ts           - Currency, date, status formatting
   pages/
     dashboard.tsx             - Overview with KPIs
+    today.tsx                 - Today panel: tasks due, overdue, approvals, staffing gaps, alerts
+    client-portal.tsx         - Read-only client portal (no sidebar, token-based access)
     clients.tsx               - CRM for SPS clients (with multi-contact management)
     associates.tsx            - Independent contractors and owners
     projects.tsx              - Project management
@@ -82,3 +84,13 @@ All prefixed with `/api/`:
 - `GET/POST /invoices`, `GET/PATCH/DELETE /invoices/:id`
 - `GET/POST /payments`, `DELETE /payments/:id`
 - `GET /dashboard` - Aggregated dashboard stats
+- `GET /today` - Today panel data (tasks, approvals, alerts, staffing gaps)
+- `GET /portal/:token` - Client portal data (projects, invoices, payments)
+- `POST /clients/:id/generate-portal-token` - Generate portal access token
+- `DELETE /clients/:id/portal-token` - Revoke portal access
+
+## Client Portal
+- Token-based access: each client can have a unique portal token
+- Portal renders at `/portal/:token` without the sidebar (standalone page)
+- Shows: client projects, invoices, payments, contacts, financial summary
+- Generate/copy/revoke portal links from Clients page

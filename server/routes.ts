@@ -16,6 +16,33 @@ export async function registerRoutes(
     res.json(stats);
   });
 
+  // Today Panel
+  app.get("/api/today", async (_req, res) => {
+    const data = await storage.getTodayPanel();
+    res.json(data);
+  });
+
+  // Client Portal
+  app.get("/api/portal/:token", async (req, res) => {
+    const client = await storage.getClientByPortalToken(req.params.token);
+    if (!client) return res.status(404).json({ message: "Invalid portal link" });
+    const data = await storage.getPortalData(client.id);
+    res.json(data);
+  });
+
+  app.post("/api/clients/:id/generate-portal-token", async (req, res) => {
+    const crypto = await import("crypto");
+    const token = crypto.randomBytes(24).toString("hex");
+    const client = await storage.updateClient(Number(req.params.id), { portalToken: token });
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    res.json({ token: client.portalToken });
+  });
+
+  app.delete("/api/clients/:id/portal-token", async (req, res) => {
+    await storage.updateClient(Number(req.params.id), { portalToken: null });
+    res.status(204).send();
+  });
+
   // Clients
   app.get("/api/clients", async (_req, res) => {
     const data = await storage.getClients();

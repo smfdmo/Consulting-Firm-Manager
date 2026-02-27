@@ -8,6 +8,7 @@ import {
   decimal,
   timestamp,
   date,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -34,6 +35,7 @@ export const clients = pgTable("clients", {
   notes: text("notes"),
   contractStatus: text("contract_status").default("prospect"),
   billingTerms: text("billing_terms"),
+  portalToken: text("portal_token"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
