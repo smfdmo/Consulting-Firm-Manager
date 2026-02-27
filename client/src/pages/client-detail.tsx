@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { ImageUpload } from "@/components/image-upload";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -317,20 +318,20 @@ function EditClientForm({ client, onSuccess }: { client: Client; onSuccess: () =
                 <FormControl><Input {...field} placeholder="123 Main St, City, State ZIP" data-testid="input-edit-address" /></FormControl>
               </FormItem>
             )} />
-            <div className="grid grid-cols-2 gap-3">
-              <FormField control={form.control} name="website" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Website</FormLabel>
-                  <FormControl><Input {...field} placeholder="https://..." data-testid="input-edit-website" /></FormControl>
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="logoUrl" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Logo URL</FormLabel>
-                  <FormControl><Input {...field} placeholder="https://..." data-testid="input-edit-logo-url" /></FormControl>
-                </FormItem>
-              )} />
-            </div>
+            <FormField control={form.control} name="website" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Website</FormLabel>
+                <FormControl><Input {...field} placeholder="https://..." data-testid="input-edit-website" /></FormControl>
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="logoUrl" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Logo</FormLabel>
+                <FormControl>
+                  <ImageUpload value={field.value || ""} onChange={field.onChange} placeholder="Upload logo or paste URL" testIdPrefix="edit-client-logo" />
+                </FormControl>
+              </FormItem>
+            )} />
             <div className="grid grid-cols-2 gap-3">
               <FormField control={form.control} name="contractStatus" render={({ field }) => (
                 <FormItem>

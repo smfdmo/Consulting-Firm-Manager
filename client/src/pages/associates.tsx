@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { ImageUpload } from "@/components/image-upload";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Plus, Search, Mail, Phone, MapPin, UserCheck, Pencil, Trash2, User, Crown, Building2 } from "lucide-react";
@@ -160,8 +161,10 @@ function AssociateForm({ associate, onSuccess }: { associate?: Associate | null;
         )} />
         <FormField control={form.control} name="imageUrl" render={({ field }) => (
           <FormItem>
-            <FormLabel>Photo URL</FormLabel>
-            <FormControl><Input {...field} placeholder="https://..." data-testid="input-associate-image" /></FormControl>
+            <FormLabel>Photo</FormLabel>
+            <FormControl>
+              <ImageUpload value={field.value || ""} onChange={field.onChange} placeholder="Upload photo or paste URL" testIdPrefix="associate-photo" previewSize="md" />
+            </FormControl>
           </FormItem>
         )} />
         <FormField control={form.control} name="bio" render={({ field }) => (

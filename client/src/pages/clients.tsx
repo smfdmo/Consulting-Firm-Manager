@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { ImageUpload } from "@/components/image-upload";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon, ChevronRight } from "lucide-react";
@@ -344,20 +345,20 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
                 <FormControl><Input {...field} placeholder="123 Main St, City, State ZIP" data-testid="input-address" /></FormControl>
               </FormItem>
             )} />
-            <div className="grid grid-cols-2 gap-3">
-              <FormField control={form.control} name="website" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Website</FormLabel>
-                  <FormControl><Input {...field} placeholder="https://..." data-testid="input-website" /></FormControl>
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="logoUrl" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Logo URL</FormLabel>
-                  <FormControl><Input {...field} placeholder="https://..." data-testid="input-logo-url" /></FormControl>
-                </FormItem>
-              )} />
-            </div>
+            <FormField control={form.control} name="website" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Website</FormLabel>
+                <FormControl><Input {...field} placeholder="https://..." data-testid="input-website" /></FormControl>
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="logoUrl" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Logo</FormLabel>
+                <FormControl>
+                  <ImageUpload value={field.value || ""} onChange={field.onChange} placeholder="Upload logo or paste URL" testIdPrefix="client-logo" />
+                </FormControl>
+              </FormItem>
+            )} />
             <div className="grid grid-cols-2 gap-3">
               <FormField control={form.control} name="contractStatus" render={({ field }) => (
                 <FormItem>

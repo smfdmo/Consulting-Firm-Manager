@@ -44,14 +44,15 @@ Client logos are imported from `attached_assets/` via Vite's `@assets` alias and
 ```
 client/src/
   components/app-sidebar.tsx  - Navigation sidebar
+  components/image-upload.tsx  - Reusable image upload component (drag-drop, file picker, URL paste)
   lib/formatters.ts           - Currency, date, status formatting
   pages/
     dashboard.tsx             - Overview with KPIs
     today.tsx                 - Today panel: tasks due, overdue, approvals, staffing gaps, alerts
     client-portal.tsx         - Read-only client portal (no sidebar, token-based access)
-    clients.tsx               - CRM for SPS clients (clickable cards → detail page, Add/Edit with logo URL + primary contact)
+    clients.tsx               - CRM for SPS clients (clickable cards → detail page, Add/Edit with logo upload + primary contact)
     client-detail.tsx         - Client detail page: projects with inline tasks, contacts (add/edit/delete), Edit Client dialog, summary
-    associates.tsx            - Independent contractors and owners
+    associates.tsx            - Independent contractors and owners (with company field and photo upload)
     projects.tsx              - Project management (clickable project names → detail page)
     project-detail.tsx        - Project detail page: inline task creation, updates timeline, team assignments
     tasks.tsx                 - Task tracking
@@ -87,6 +88,7 @@ All prefixed with `/api/`:
 - `GET/POST /expenses`, `PATCH/DELETE /expenses/:id`
 - `GET/POST /invoices`, `GET/PATCH/DELETE /invoices/:id`
 - `GET/POST /payments`, `DELETE /payments/:id`
+- `POST /upload` - Image file upload (multipart, returns `{ url }`)
 - `GET /dashboard` - Aggregated dashboard stats
 - `GET /today` - Today panel data (tasks, approvals, alerts, staffing gaps)
 - `GET /portal/:token` - Client portal data (projects, invoices, payments)
