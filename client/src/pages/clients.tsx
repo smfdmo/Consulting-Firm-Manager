@@ -22,6 +22,7 @@ import lindaFireLogo from "@assets/MagicEraser_260201_195444_1772154165379.png";
 import fdacLogo from "@assets/fdac_logo_1772154199546.jpg";
 import placerCountyLogo from "@assets/PCFD_Logo_1772154247272.png";
 import csfaLogo from "@assets/image_1772154299532.png";
+import sacFireLogo from "@assets/image_1772154335732.jpeg";
 
 const clientLogos: Record<string, string> = {
   "AP Triton": apTritonLogo,
@@ -29,6 +30,7 @@ const clientLogos: Record<string, string> = {
   "FDAC": fdacLogo,
   "Placer County": placerCountyLogo,
   "CSFA": csfaLogo,
+  "Sacramento Fire Department": sacFireLogo,
 };
 
 const clientFormSchema = z.object({
