@@ -564,8 +564,10 @@ export default function Clients() {
                     <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0 mt-1" />
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-3" onClick={(e) => e.stopPropagation()}>
-                  <ClientContacts clientId={client.id} />
+                <CardContent className="space-y-3">
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <ClientContacts clientId={client.id} />
+                  </div>
 
                   <div className="space-y-1.5">
                     {client.address && (
@@ -577,7 +579,7 @@ export default function Clients() {
                     {client.website && (
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Globe className="w-3.5 h-3.5 shrink-0" />
-                        <a href={client.website.startsWith("http") ? client.website : `https://${client.website}`} target="_blank" rel="noopener noreferrer" className="truncate hover:underline transition-colors" data-testid={`text-website-${client.id}`}>
+                        <a href={client.website.startsWith("http") ? client.website : `https://${client.website}`} target="_blank" rel="noopener noreferrer" className="truncate hover:underline transition-colors" onClick={(e) => e.stopPropagation()} data-testid={`text-website-${client.id}`}>
                           {client.website}
                         </a>
                       </div>
@@ -601,7 +603,7 @@ export default function Clients() {
                     </div>
                   )}
 
-                  <div className="flex items-center gap-2 pt-1 flex-wrap">
+                  <div className="flex items-center gap-2 pt-1 flex-wrap" onClick={(e) => e.stopPropagation()}>
                     <Dialog open={editClient?.id === client.id} onOpenChange={(open) => !open && setEditClient(null)}>
                       <DialogTrigger asChild>
                         <Button variant="outline" size="sm" onClick={() => setEditClient(client)} data-testid={`button-edit-client-${client.id}`}>
