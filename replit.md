@@ -95,6 +95,18 @@ All prefixed with `/api/`:
 - `POST /clients/:id/generate-portal-token` - Generate portal access token
 - `DELETE /clients/:id/portal-token` - Revoke portal access
 
+## Authentication
+- Session-based auth using express-session + passport (local strategy)
+- User accounts: username = first initial + full last name lowercase (e.g., mjohnson, mlozano)
+- Default password: `sps@2025` (SHA-256 hashed)
+- Roles: `admin` (Owners) and `associate` (everyone else)
+- Admin role → full sidebar app; Associate role → AssociatePortal (time, projects, invoices)
+- Forgot password flow: enter email → generates new random password
+- Users table linked to associates via `associateId`
+- Auth routes: POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, POST /api/auth/forgot-password
+- Users seeded automatically on startup from associates table
+- Sign out button in sidebar footer (admin) and portal header (associate)
+
 ## Client Portal
 - Token-based access: each client can have a unique portal token
 - Portal renders at `/portal/:token` without the sidebar (standalone page)

@@ -1,6 +1,6 @@
 import { Switch, Route, useRoute } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -20,8 +20,11 @@ import AssociateInvoicesPage from "@/pages/associate-invoices";
 import ClientPortal from "@/pages/client-portal";
 import ProjectDetail from "@/pages/project-detail";
 import ClientDetail from "@/pages/client-detail";
+import Login from "@/pages/login";
+import AssociatePortal from "@/pages/associate-portal";
+import { Skeleton } from "@/components/ui/skeleton";
 
-function Router() {
+function AdminRouter() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
@@ -47,7 +50,7 @@ const sidebarStyle = {
   "--sidebar-width-icon": "3rem",
 };
 
-function AppLayout() {
+function AdminLayout() {
   return (
     <SidebarProvider style={sidebarStyle as React.CSSProperties}>
       <div className="flex h-screen w-full">
@@ -57,7 +60,7 @@ function AppLayout() {
             <SidebarTrigger data-testid="button-sidebar-toggle" />
           </header>
           <main className="flex-1 overflow-hidden">
-            <Router />
+            <AdminRouter />
           </main>
         </div>
       </div>
@@ -65,13 +68,45 @@ function AppLayout() {
   );
 }
 
-function App() {
+function AuthenticatedApp({ user }: { user: any }) {
+  if (user.role === "associate") {
+    return <AssociatePortal user={user} />;
+  }
+  return <AdminLayout />;
+}
+
+function AppContent() {
   const [isPortal] = useRoute("/portal/:token");
 
+  const { data: user, isLoading, error } = useQuery({
+    queryKey: ["/api/auth/me"],
+    retry: false,
+  });
+
+  if (isPortal) {
+    return <ClientPortal />;
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Skeleton className="h-8 w-32" />
+      </div>
+    );
+  }
+
+  if (error || !user) {
+    return <Login onLogin={() => queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] })} />;
+  }
+
+  return <AuthenticatedApp user={user} />;
+}
+
+function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        {isPortal ? <ClientPortal /> : <AppLayout />}
+        <AppContent />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

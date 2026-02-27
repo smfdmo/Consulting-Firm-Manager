@@ -16,8 +16,10 @@ import {
   CalendarCheck,
   Moon,
   Sun,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   Sidebar,
   SidebarContent,
@@ -214,6 +216,19 @@ export function AppSidebar() {
               <span>Dark until sunrise</span>
             </>
           )}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start gap-2 h-8 text-xs text-muted-foreground hover:text-foreground"
+          onClick={async () => {
+            await apiRequest("POST", "/api/auth/logout");
+            queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+          }}
+          data-testid="button-admin-logout"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Sign Out</span>
         </Button>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Building2 className="w-3.5 h-3.5" />

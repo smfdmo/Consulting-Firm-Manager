@@ -20,6 +20,9 @@ export const users = pgTable("users", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  associateId: integer("associate_id"),
+  role: text("role").default("associate"),
+  email: text("email"),
 });
 
 export const billingMethodEnum = ["fixed", "time_materials", "percentage_progress"] as const;

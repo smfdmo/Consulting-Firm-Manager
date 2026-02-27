@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import {
   insertProjectSchema, insertProjectAssignmentSchema, insertAssociateInvoiceSchema, insertProjectUpdateSchema,
 } from "@shared/schema";
+import { requireAuth } from "./auth";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -28,6 +29,13 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+
+  app.use("/api", (req, res, next) => {
+    if (req.path.startsWith("/auth/") || req.path.startsWith("/portal/") || req.path.startsWith("/uploads/")) {
+      return next();
+    }
+    requireAuth(req, res, next);
+  });
 
   app.post("/api/upload", upload.single("file"), async (req, res) => {
     if (!req.file) {
