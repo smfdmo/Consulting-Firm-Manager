@@ -49,8 +49,8 @@ client/src/
     dashboard.tsx             - Overview with KPIs
     today.tsx                 - Today panel: tasks due, overdue, approvals, staffing gaps, alerts
     client-portal.tsx         - Read-only client portal (no sidebar, token-based access)
-    clients.tsx               - CRM for SPS clients (clickable cards → detail page)
-    client-detail.tsx         - Client detail page: projects with inline tasks, contacts, summary
+    clients.tsx               - CRM for SPS clients (clickable cards → detail page, Add/Edit with logo URL + primary contact)
+    client-detail.tsx         - Client detail page: projects with inline tasks, contacts (add/edit/delete), Edit Client dialog, summary
     associates.tsx            - Independent contractors and owners
     projects.tsx              - Project management (clickable project names → detail page)
     project-detail.tsx        - Project detail page: inline task creation, updates timeline, team assignments

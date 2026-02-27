@@ -45,8 +45,13 @@ const clientLogos: Record<string, string> = {
 
 const clientFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
+  contactName: z.string().optional().default(""),
+  contactTitle: z.string().optional().default(""),
+  contactEmail: z.string().optional().default(""),
+  contactPhone: z.string().optional().default(""),
   address: z.string().optional().default(""),
   website: z.string().optional().default(""),
+  logoUrl: z.string().optional().default(""),
   billingTerms: z.string().optional().default(""),
   notes: z.string().optional().default(""),
   contractStatus: z.string().default("prospect"),
@@ -272,8 +277,13 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
     resolver: zodResolver(clientFormSchema),
     defaultValues: {
       name: client?.name || "",
+      contactName: client?.contactName || "",
+      contactTitle: client?.contactTitle || "",
+      contactEmail: client?.contactEmail || "",
+      contactPhone: client?.contactPhone || "",
       address: client?.address || "",
       website: client?.website || "",
+      logoUrl: client?.logoUrl || "",
       billingTerms: client?.billingTerms || "",
       notes: client?.notes || "",
       contractStatus: client?.contractStatus || "prospect",
@@ -293,68 +303,125 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
     mutationFn: (data: ClientFormValues) => apiRequest("PATCH", `/api/clients/${client!.id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", client!.id] });
       onSuccess();
       toast({ title: "Client updated successfully" });
     },
   });
 
   function onSubmit(values: ClientFormValues) {
+    const data = {
+      ...values,
+      contactName: values.contactName || null,
+      contactTitle: values.contactTitle || null,
+      contactEmail: values.contactEmail || null,
+      contactPhone: values.contactPhone || null,
+      logoUrl: values.logoUrl || null,
+    };
     if (client) {
-      updateMutation.mutate(values);
+      updateMutation.mutate(data);
     } else {
-      createMutation.mutate(values);
+      createMutation.mutate(data);
     }
   }
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <FormField control={form.control} name="name" render={({ field }) => (
-          <FormItem>
-            <FormLabel>Company Name</FormLabel>
-            <FormControl><Input {...field} data-testid="input-client-name" /></FormControl>
-            <FormMessage />
-          </FormItem>
-        )} />
-        <FormField control={form.control} name="address" render={({ field }) => (
-          <FormItem>
-            <FormLabel>Address</FormLabel>
-            <FormControl><Input {...field} data-testid="input-address" /></FormControl>
-          </FormItem>
-        )} />
-        <div className="grid grid-cols-2 gap-4">
-          <FormField control={form.control} name="website" render={({ field }) => (
-            <FormItem>
-              <FormLabel>Website</FormLabel>
-              <FormControl><Input {...field} placeholder="https://..." data-testid="input-website" /></FormControl>
-            </FormItem>
-          )} />
-          <FormField control={form.control} name="contractStatus" render={({ field }) => (
-            <FormItem>
-              <FormLabel>Status</FormLabel>
-              <Select value={field.value} onValueChange={field.onChange}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-contract-status"><SelectValue /></SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="prospect">Prospect</SelectItem>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormItem>
-          )} />
+        <div className="space-y-1">
+          <h3 className="text-sm font-medium text-muted-foreground">Company Information</h3>
+          <div className="border rounded-lg p-3 space-y-3">
+            <FormField control={form.control} name="name" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Company Name</FormLabel>
+                <FormControl><Input {...field} data-testid="input-client-name" /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="address" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Address</FormLabel>
+                <FormControl><Input {...field} placeholder="123 Main St, City, State ZIP" data-testid="input-address" /></FormControl>
+              </FormItem>
+            )} />
+            <div className="grid grid-cols-2 gap-3">
+              <FormField control={form.control} name="website" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Website</FormLabel>
+                  <FormControl><Input {...field} placeholder="https://..." data-testid="input-website" /></FormControl>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="logoUrl" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Logo URL</FormLabel>
+                  <FormControl><Input {...field} placeholder="https://..." data-testid="input-logo-url" /></FormControl>
+                </FormItem>
+              )} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField control={form.control} name="contractStatus" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Status</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-contract-status"><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="prospect">Prospect</SelectItem>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="inactive">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="billingTerms" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Billing Terms</FormLabel>
+                  <FormControl><Input {...field} placeholder="e.g., Net 30" data-testid="input-billing-terms" /></FormControl>
+                </FormItem>
+              )} />
+            </div>
+          </div>
         </div>
-        <FormField control={form.control} name="billingTerms" render={({ field }) => (
-          <FormItem>
-            <FormLabel>Billing Terms</FormLabel>
-            <FormControl><Input {...field} placeholder="e.g., Net 30" data-testid="input-billing-terms" /></FormControl>
-          </FormItem>
-        )} />
+
+        <div className="space-y-1">
+          <h3 className="text-sm font-medium text-muted-foreground">Primary Contact</h3>
+          <div className="border rounded-lg p-3 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <FormField control={form.control} name="contactName" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Name</FormLabel>
+                  <FormControl><Input {...field} placeholder="John Smith" data-testid="input-contact-name-primary" /></FormControl>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="contactTitle" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Title</FormLabel>
+                  <FormControl><Input {...field} placeholder="Fire Chief" data-testid="input-contact-title-primary" /></FormControl>
+                </FormItem>
+              )} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField control={form.control} name="contactEmail" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email</FormLabel>
+                  <FormControl><Input type="email" {...field} placeholder="john@example.com" data-testid="input-contact-email-primary" /></FormControl>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="contactPhone" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Phone</FormLabel>
+                  <FormControl><Input {...field} placeholder="(555) 123-4567" data-testid="input-contact-phone-primary" /></FormControl>
+                </FormItem>
+              )} />
+            </div>
+          </div>
+        </div>
+
         <FormField control={form.control} name="notes" render={({ field }) => (
           <FormItem>
             <FormLabel>Notes</FormLabel>
-            <FormControl><Textarea {...field} data-testid="input-notes" /></FormControl>
+            <FormControl><Textarea {...field} placeholder="Additional information about this client..." data-testid="input-notes" /></FormControl>
           </FormItem>
         )} />
         <div className="flex justify-end gap-2 pt-2">

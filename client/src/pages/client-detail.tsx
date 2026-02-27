@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -7,12 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   ArrowLeft, Plus, Calendar, DollarSign, MapPin, Globe, Mail, Phone,
   FolderKanban, ListTodo, Users, FileText, Trash2, Clock, Building2, Upload, Loader2,
+  Pencil, UserPlus, Star,
 } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/lib/formatters";
 import { Link, useRoute } from "wouter";
@@ -234,10 +240,288 @@ function ClientProjectTasks({ project }: { project: Project }) {
   );
 }
 
+const clientFormSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  contactName: z.string().optional().default(""),
+  contactTitle: z.string().optional().default(""),
+  contactEmail: z.string().optional().default(""),
+  contactPhone: z.string().optional().default(""),
+  address: z.string().optional().default(""),
+  website: z.string().optional().default(""),
+  logoUrl: z.string().optional().default(""),
+  billingTerms: z.string().optional().default(""),
+  notes: z.string().optional().default(""),
+  contractStatus: z.string().default("prospect"),
+});
+
+type ClientFormValues = z.infer<typeof clientFormSchema>;
+
+function EditClientForm({ client, onSuccess }: { client: Client; onSuccess: () => void }) {
+  const { toast } = useToast();
+
+  const form = useForm<ClientFormValues>({
+    resolver: zodResolver(clientFormSchema),
+    defaultValues: {
+      name: client.name || "",
+      contactName: client.contactName || "",
+      contactTitle: client.contactTitle || "",
+      contactEmail: client.contactEmail || "",
+      contactPhone: client.contactPhone || "",
+      address: client.address || "",
+      website: client.website || "",
+      logoUrl: client.logoUrl || "",
+      billingTerms: client.billingTerms || "",
+      notes: client.notes || "",
+      contractStatus: client.contractStatus || "prospect",
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (data: ClientFormValues) => apiRequest("PATCH", `/api/clients/${client.id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", client.id] });
+      onSuccess();
+      toast({ title: "Client updated successfully" });
+    },
+  });
+
+  function onSubmit(values: ClientFormValues) {
+    const data = {
+      ...values,
+      contactName: values.contactName || null,
+      contactTitle: values.contactTitle || null,
+      contactEmail: values.contactEmail || null,
+      contactPhone: values.contactPhone || null,
+      logoUrl: values.logoUrl || null,
+    };
+    updateMutation.mutate(data);
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+        <div className="space-y-1">
+          <h3 className="text-sm font-medium text-muted-foreground">Company Information</h3>
+          <div className="border rounded-lg p-3 space-y-3">
+            <FormField control={form.control} name="name" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Company Name</FormLabel>
+                <FormControl><Input {...field} data-testid="input-edit-client-name" /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="address" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Address</FormLabel>
+                <FormControl><Input {...field} placeholder="123 Main St, City, State ZIP" data-testid="input-edit-address" /></FormControl>
+              </FormItem>
+            )} />
+            <div className="grid grid-cols-2 gap-3">
+              <FormField control={form.control} name="website" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Website</FormLabel>
+                  <FormControl><Input {...field} placeholder="https://..." data-testid="input-edit-website" /></FormControl>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="logoUrl" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Logo URL</FormLabel>
+                  <FormControl><Input {...field} placeholder="https://..." data-testid="input-edit-logo-url" /></FormControl>
+                </FormItem>
+              )} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField control={form.control} name="contractStatus" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Status</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-edit-contract-status"><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="prospect">Prospect</SelectItem>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="inactive">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="billingTerms" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Billing Terms</FormLabel>
+                  <FormControl><Input {...field} placeholder="e.g., Net 30" data-testid="input-edit-billing-terms" /></FormControl>
+                </FormItem>
+              )} />
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <h3 className="text-sm font-medium text-muted-foreground">Primary Contact</h3>
+          <div className="border rounded-lg p-3 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <FormField control={form.control} name="contactName" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Name</FormLabel>
+                  <FormControl><Input {...field} placeholder="John Smith" data-testid="input-edit-contact-name" /></FormControl>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="contactTitle" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Title</FormLabel>
+                  <FormControl><Input {...field} placeholder="Fire Chief" data-testid="input-edit-contact-title" /></FormControl>
+                </FormItem>
+              )} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField control={form.control} name="contactEmail" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email</FormLabel>
+                  <FormControl><Input type="email" {...field} placeholder="john@example.com" data-testid="input-edit-contact-email" /></FormControl>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="contactPhone" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Phone</FormLabel>
+                  <FormControl><Input {...field} placeholder="(555) 123-4567" data-testid="input-edit-contact-phone" /></FormControl>
+                </FormItem>
+              )} />
+            </div>
+          </div>
+        </div>
+
+        <FormField control={form.control} name="notes" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Notes</FormLabel>
+            <FormControl><Textarea {...field} placeholder="Additional information..." data-testid="input-edit-notes" /></FormControl>
+          </FormItem>
+        )} />
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="submit" disabled={updateMutation.isPending} data-testid="button-save-edit-client">
+            Update Client
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
+
+const contactFormSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  title: z.string().optional().default(""),
+  email: z.string().optional().default(""),
+  phone: z.string().optional().default(""),
+  isPrimary: z.boolean().default(false),
+  notes: z.string().optional().default(""),
+});
+
+type ContactFormValues = z.infer<typeof contactFormSchema>;
+
+function DetailContactForm({ clientId, contact, onSuccess }: { clientId: number; contact?: Contact | null; onSuccess: () => void }) {
+  const { toast } = useToast();
+
+  const form = useForm<ContactFormValues>({
+    resolver: zodResolver(contactFormSchema),
+    defaultValues: {
+      name: contact?.name || "",
+      title: contact?.title || "",
+      email: contact?.email || "",
+      phone: contact?.phone || "",
+      isPrimary: contact?.isPrimary || false,
+      notes: contact?.notes || "",
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: ContactFormValues) => apiRequest("POST", `/api/clients/${clientId}/contacts`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", clientId, "contacts"] });
+      onSuccess();
+      toast({ title: "Contact added" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (data: ContactFormValues) => apiRequest("PATCH", `/api/contacts/${contact!.id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", clientId, "contacts"] });
+      onSuccess();
+      toast({ title: "Contact updated" });
+    },
+  });
+
+  function onSubmit(values: ContactFormValues) {
+    if (contact) {
+      updateMutation.mutate(values);
+    } else {
+      createMutation.mutate(values);
+    }
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <FormField control={form.control} name="name" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Name</FormLabel>
+              <FormControl><Input {...field} data-testid="input-detail-contact-name" /></FormControl>
+              <FormMessage />
+            </FormItem>
+          )} />
+          <FormField control={form.control} name="title" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Title</FormLabel>
+              <FormControl><Input {...field} placeholder="e.g., Fire Chief" data-testid="input-detail-contact-title" /></FormControl>
+            </FormItem>
+          )} />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <FormField control={form.control} name="email" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
+              <FormControl><Input type="email" {...field} data-testid="input-detail-contact-email" /></FormControl>
+            </FormItem>
+          )} />
+          <FormField control={form.control} name="phone" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Phone</FormLabel>
+              <FormControl><Input {...field} data-testid="input-detail-contact-phone" /></FormControl>
+            </FormItem>
+          )} />
+        </div>
+        <FormField control={form.control} name="isPrimary" render={({ field }) => (
+          <FormItem className="flex flex-row items-center gap-2 space-y-0">
+            <FormControl>
+              <Checkbox checked={field.value} onCheckedChange={field.onChange} data-testid="checkbox-detail-is-primary" />
+            </FormControl>
+            <FormLabel className="text-sm font-normal">Primary contact</FormLabel>
+          </FormItem>
+        )} />
+        <FormField control={form.control} name="notes" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Notes</FormLabel>
+            <FormControl><Textarea {...field} data-testid="input-detail-contact-notes" /></FormControl>
+          </FormItem>
+        )} />
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-detail-contact">
+            {contact ? "Update" : "Add"} Contact
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
+
 export default function ClientDetail() {
   const [, params] = useRoute("/clients/:id");
   const clientId = Number(params?.id);
   const { toast } = useToast();
+  const [editOpen, setEditOpen] = useState(false);
+  const [addContactOpen, setAddContactOpen] = useState(false);
+  const [editContact, setEditContact] = useState<Contact | null>(null);
 
   const { data: client, isLoading } = useQuery<Client>({
     queryKey: ["/api/clients", clientId],
@@ -261,6 +545,14 @@ export default function ClientDetail() {
 
   const { data: allProjects = [] } = useQuery<Project[]>({ queryKey: ["/api/projects"] });
   const clientProjects = allProjects.filter(p => p.clientId === clientId);
+
+  const deleteContactMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/contacts/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", clientId, "contacts"] });
+      toast({ title: "Contact removed" });
+    },
+  });
 
   if (isLoading) {
     return (
@@ -294,30 +586,43 @@ export default function ClientDetail() {
         <Link href="/clients" className="text-sm text-primary hover:underline flex items-center gap-1 mb-3" data-testid="link-back-clients">
           <ArrowLeft className="w-4 h-4" />Back to Clients
         </Link>
-        <div className="flex items-center gap-4">
-          {logo ? (
-            <img src={logo} alt={client.name} className="w-14 h-14 rounded-lg object-contain bg-white border" />
-          ) : (
-            <div className="w-14 h-14 rounded-lg bg-muted flex items-center justify-center">
-              <Building2 className="w-7 h-7 text-muted-foreground" />
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-4">
+            {logo || client.logoUrl ? (
+              <img src={logo || client.logoUrl!} alt={client.name} className="w-14 h-14 rounded-lg object-contain bg-white border" />
+            ) : (
+              <div className="w-14 h-14 rounded-lg bg-muted flex items-center justify-center">
+                <Building2 className="w-7 h-7 text-muted-foreground" />
+              </div>
+            )}
+            <div>
+              <div className="flex items-center gap-3">
+                <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-client-detail-name">{client.name}</h1>
+                <Badge variant="secondary" className={getStatusColor(client.contractStatus || "prospect")}>{client.contractStatus}</Badge>
+              </div>
+              <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1 flex-wrap">
+                {client.address && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{client.address}</span>}
+                {client.website && (
+                  <a href={client.website.startsWith("http") ? client.website : `https://${client.website}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:underline">
+                    <Globe className="w-3.5 h-3.5" />{client.website}
+                  </a>
+                )}
+                {client.billingTerms && <span className="flex items-center gap-1"><DollarSign className="w-3.5 h-3.5" />{client.billingTerms}</span>}
+              </div>
+              {client.notes && <p className="text-sm text-muted-foreground mt-2">{client.notes}</p>}
             </div>
-          )}
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-client-detail-name">{client.name}</h1>
-              <Badge variant="secondary" className={getStatusColor(client.contractStatus || "prospect")}>{client.contractStatus}</Badge>
-            </div>
-            <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1 flex-wrap">
-              {client.address && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{client.address}</span>}
-              {client.website && (
-                <a href={client.website.startsWith("http") ? client.website : `https://${client.website}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:underline">
-                  <Globe className="w-3.5 h-3.5" />{client.website}
-                </a>
-              )}
-              {client.billingTerms && <span className="flex items-center gap-1"><DollarSign className="w-3.5 h-3.5" />{client.billingTerms}</span>}
-            </div>
-            {client.notes && <p className="text-sm text-muted-foreground mt-2">{client.notes}</p>}
           </div>
+          <Dialog open={editOpen} onOpenChange={setEditOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" size="sm" className="gap-1.5" data-testid="button-edit-client-detail">
+                <Pencil className="w-3.5 h-3.5" />Edit
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg">
+              <DialogHeader><DialogTitle>Edit Client</DialogTitle></DialogHeader>
+              <EditClientForm client={client} onSuccess={() => setEditOpen(false)} />
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
 
@@ -350,20 +655,37 @@ export default function ClientDetail() {
         <div className="space-y-4">
           <Card data-testid="card-client-contacts">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Users className="w-4 h-4" />
-                Contacts
-                <Badge variant="secondary" className="ml-1">{contacts.length}</Badge>
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Users className="w-4 h-4" />
+                  Contacts
+                  <Badge variant="secondary" className="ml-1">{contacts.length + (client.contactName ? 1 : 0)}</Badge>
+                </CardTitle>
+                <Dialog open={addContactOpen} onOpenChange={setAddContactOpen}>
+                  <DialogTrigger asChild>
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1" data-testid="button-add-contact-detail">
+                      <UserPlus className="w-3.5 h-3.5" />Add
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-md">
+                    <DialogHeader><DialogTitle>Add Contact</DialogTitle></DialogHeader>
+                    <DetailContactForm clientId={clientId} onSuccess={() => setAddContactOpen(false)} />
+                  </DialogContent>
+                </Dialog>
+              </div>
             </CardHeader>
             <CardContent className="pt-0">
               {client.contactName && (
                 <div className="pb-2 mb-2 border-b">
-                  <p className="text-sm font-medium">{client.contactName}</p>
-                  {client.contactTitle && <p className="text-xs text-muted-foreground">{client.contactTitle}</p>}
-                  <div className="flex flex-col gap-1 mt-1">
-                    {client.contactEmail && <span className="text-xs text-muted-foreground flex items-center gap-1"><Mail className="w-3 h-3" />{client.contactEmail}</span>}
-                    {client.contactPhone && <span className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="w-3 h-3" />{client.contactPhone}</span>}
+                  <div className="flex items-center gap-1.5">
+                    <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                    <p className="text-sm font-medium">{client.contactName}</p>
+                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">Primary</Badge>
+                  </div>
+                  {client.contactTitle && <p className="text-xs text-muted-foreground ml-4">{client.contactTitle}</p>}
+                  <div className="flex flex-col gap-1 mt-1 ml-4">
+                    {client.contactEmail && <a href={`mailto:${client.contactEmail}`} className="text-xs text-muted-foreground flex items-center gap-1 hover:underline"><Mail className="w-3 h-3" />{client.contactEmail}</a>}
+                    {client.contactPhone && <a href={`tel:${client.contactPhone}`} className="text-xs text-muted-foreground flex items-center gap-1 hover:underline"><Phone className="w-3 h-3" />{client.contactPhone}</a>}
                   </div>
                 </div>
               )}
@@ -372,15 +694,35 @@ export default function ClientDetail() {
               ) : (
                 <div className="space-y-2">
                   {contacts.map(c => (
-                    <div key={c.id} className="py-1.5" data-testid={`client-contact-${c.id}`}>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium">{c.name}</p>
-                        {c.isPrimary && <Badge variant="secondary" className="text-[10px] px-1">Primary</Badge>}
-                      </div>
-                      {c.title && <p className="text-xs text-muted-foreground">{c.title}</p>}
-                      <div className="flex flex-col gap-0.5 mt-0.5">
-                        {c.email && <span className="text-xs text-muted-foreground flex items-center gap-1"><Mail className="w-2.5 h-2.5" />{c.email}</span>}
-                        {c.phone && <span className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="w-2.5 h-2.5" />{c.phone}</span>}
+                    <div key={c.id} className="py-1.5 group" data-testid={`client-contact-${c.id}`}>
+                      <div className="flex items-start justify-between">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-sm font-medium">{c.name}</p>
+                            {c.isPrimary && <Badge variant="secondary" className="text-[10px] px-1">Primary</Badge>}
+                          </div>
+                          {c.title && <p className="text-xs text-muted-foreground">{c.title}</p>}
+                          <div className="flex flex-col gap-0.5 mt-0.5">
+                            {c.email && <a href={`mailto:${c.email}`} className="text-xs text-muted-foreground flex items-center gap-1 hover:underline"><Mail className="w-2.5 h-2.5" />{c.email}</a>}
+                            {c.phone && <a href={`tel:${c.phone}`} className="text-xs text-muted-foreground flex items-center gap-1 hover:underline"><Phone className="w-2.5 h-2.5" />{c.phone}</a>}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Dialog open={editContact?.id === c.id} onOpenChange={(open) => !open && setEditContact(null)}>
+                            <DialogTrigger asChild>
+                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setEditContact(c)} data-testid={`button-edit-detail-contact-${c.id}`}>
+                                <Pencil className="w-3 h-3" />
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent className="max-w-md">
+                              <DialogHeader><DialogTitle>Edit Contact</DialogTitle></DialogHeader>
+                              {editContact && <DetailContactForm clientId={clientId} contact={editContact} onSuccess={() => setEditContact(null)} />}
+                            </DialogContent>
+                          </Dialog>
+                          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => deleteContactMutation.mutate(c.id)} data-testid={`button-delete-detail-contact-${c.id}`}>
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   ))}
