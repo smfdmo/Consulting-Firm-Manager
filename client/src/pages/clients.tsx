@@ -8,23 +8,29 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, Mail, Phone, MapPin, Building2 } from "lucide-react";
+import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign } from "lucide-react";
 import { getStatusColor } from "@/lib/formatters";
 import type { Client } from "@shared/schema";
+import apTritonLogo from "@assets/image_1772154110057.jpeg";
+
+const clientLogos: Record<string, string> = {
+  "AP Triton": apTritonLogo,
+};
 
 const clientFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
   contactName: z.string().optional().default(""),
+  contactTitle: z.string().optional().default(""),
   contactEmail: z.string().optional().default(""),
   contactPhone: z.string().optional().default(""),
   address: z.string().optional().default(""),
+  website: z.string().optional().default(""),
   billingTerms: z.string().optional().default(""),
   notes: z.string().optional().default(""),
   contractStatus: z.string().default("prospect"),
@@ -40,9 +46,11 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
     defaultValues: {
       name: client?.name || "",
       contactName: client?.contactName || "",
+      contactTitle: client?.contactTitle || "",
       contactEmail: client?.contactEmail || "",
       contactPhone: client?.contactPhone || "",
       address: client?.address || "",
+      website: client?.website || "",
       billingTerms: client?.billingTerms || "",
       notes: client?.notes || "",
       contractStatus: client?.contractStatus || "prospect",
@@ -88,22 +96,42 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
         <div className="grid grid-cols-2 gap-4">
           <FormField control={form.control} name="contactName" render={({ field }) => (
             <FormItem>
-              <FormLabel>Contact Name</FormLabel>
+              <FormLabel>Primary Contact Name</FormLabel>
               <FormControl><Input {...field} data-testid="input-contact-name" /></FormControl>
             </FormItem>
           )} />
+          <FormField control={form.control} name="contactTitle" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Contact Title</FormLabel>
+              <FormControl><Input {...field} placeholder="e.g., Fire Chief, Director" data-testid="input-contact-title" /></FormControl>
+            </FormItem>
+          )} />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
           <FormField control={form.control} name="contactEmail" render={({ field }) => (
             <FormItem>
               <FormLabel>Email</FormLabel>
               <FormControl><Input type="email" {...field} data-testid="input-contact-email" /></FormControl>
             </FormItem>
           )} />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
           <FormField control={form.control} name="contactPhone" render={({ field }) => (
             <FormItem>
               <FormLabel>Phone</FormLabel>
               <FormControl><Input {...field} data-testid="input-contact-phone" /></FormControl>
+            </FormItem>
+          )} />
+        </div>
+        <FormField control={form.control} name="address" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Address</FormLabel>
+            <FormControl><Input {...field} data-testid="input-address" /></FormControl>
+          </FormItem>
+        )} />
+        <div className="grid grid-cols-2 gap-4">
+          <FormField control={form.control} name="website" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Website</FormLabel>
+              <FormControl><Input {...field} placeholder="https://..." data-testid="input-website" /></FormControl>
             </FormItem>
           )} />
           <FormField control={form.control} name="contractStatus" render={({ field }) => (
@@ -122,12 +150,6 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
             </FormItem>
           )} />
         </div>
-        <FormField control={form.control} name="address" render={({ field }) => (
-          <FormItem>
-            <FormLabel>Address</FormLabel>
-            <FormControl><Input {...field} data-testid="input-address" /></FormControl>
-          </FormItem>
-        )} />
         <FormField control={form.control} name="billingTerms" render={({ field }) => (
           <FormItem>
             <FormLabel>Billing Terms</FormLabel>
@@ -195,7 +217,7 @@ export default function Clients() {
           <DialogTrigger asChild>
             <Button data-testid="button-add-client"><Plus className="w-4 h-4 mr-2" />Add Client</Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>New Client</DialogTitle></DialogHeader>
             <ClientForm onSuccess={() => setCreateOpen(false)} />
           </DialogContent>
@@ -220,66 +242,130 @@ export default function Clients() {
           <p className="text-sm">Add your first client to get started</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((client) => (
-            <Card key={client.id} className="hover-elevate" data-testid={`card-client-${client.id}`}>
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-2">
-                  <CardTitle className="text-base font-medium">{client.name}</CardTitle>
-                  <Badge variant="secondary" className={getStatusColor(client.contractStatus || "prospect")}>
-                    {client.contractStatus}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {client.contactName && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Building2 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{client.contactName}</span>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {filtered.map((client) => {
+            const logo = clientLogos[client.name];
+            return (
+              <Card key={client.id} className="hover-elevate" data-testid={`card-client-${client.id}`}>
+                <CardHeader className="pb-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {logo ? (
+                        <img
+                          src={logo}
+                          alt={`${client.name} logo`}
+                          className="w-10 h-10 rounded-md object-contain shrink-0 bg-white border"
+                          data-testid={`img-logo-${client.id}`}
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-md bg-muted flex items-center justify-center shrink-0">
+                          <Building2 className="w-5 h-5 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <CardTitle className="text-base font-semibold truncate" data-testid={`text-client-name-${client.id}`}>
+                          {client.name}
+                        </CardTitle>
+                        <Badge variant="secondary" className={`mt-1 text-xs ${getStatusColor(client.contractStatus || "prospect")}`}>
+                          {client.contractStatus}
+                        </Badge>
+                      </div>
+                    </div>
                   </div>
-                )}
-                {client.contactEmail && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Mail className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{client.contactEmail}</span>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {client.contactName && (
+                    <div className="bg-muted/50 rounded-lg p-3 space-y-1">
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                        <User className="w-3 h-3" />
+                        Primary Contact
+                      </div>
+                      <p className="text-sm font-medium" data-testid={`text-contact-name-${client.id}`}>
+                        {client.contactName}
+                      </p>
+                      {client.contactTitle && (
+                        <p className="text-xs text-muted-foreground" data-testid={`text-contact-title-${client.id}`}>
+                          {client.contactTitle}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    {client.contactEmail && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Mail className="w-3.5 h-3.5 shrink-0" />
+                        <a href={`mailto:${client.contactEmail}`} className="truncate hover:underline transition-colors" data-testid={`text-email-${client.id}`}>
+                          {client.contactEmail}
+                        </a>
+                      </div>
+                    )}
+                    {client.contactPhone && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Phone className="w-3.5 h-3.5 shrink-0" />
+                        <a href={`tel:${client.contactPhone}`} className="hover:underline transition-colors" data-testid={`text-phone-${client.id}`}>
+                          {client.contactPhone}
+                        </a>
+                      </div>
+                    )}
+                    {client.address && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate" data-testid={`text-address-${client.id}`}>{client.address}</span>
+                      </div>
+                    )}
+                    {client.website && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Globe className="w-3.5 h-3.5 shrink-0" />
+                        <a href={client.website.startsWith("http") ? client.website : `https://${client.website}`} target="_blank" rel="noopener noreferrer" className="truncate hover:underline transition-colors" data-testid={`text-website-${client.id}`}>
+                          {client.website}
+                        </a>
+                      </div>
+                    )}
                   </div>
-                )}
-                {client.contactPhone && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Phone className="w-3.5 h-3.5 shrink-0" />
-                    <span>{client.contactPhone}</span>
+
+                  {(client.billingTerms || client.notes) && (
+                    <div className="border-t pt-2 space-y-1.5">
+                      {client.billingTerms && (
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <DollarSign className="w-3 h-3 shrink-0" />
+                          <span data-testid={`text-billing-${client.id}`}>Billing: {client.billingTerms}</span>
+                        </div>
+                      )}
+                      {client.notes && (
+                        <div className="flex items-start gap-2 text-xs text-muted-foreground">
+                          <FileText className="w-3 h-3 shrink-0 mt-0.5" />
+                          <span className="line-clamp-2" data-testid={`text-notes-${client.id}`}>{client.notes}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <Dialog open={editClient?.id === client.id} onOpenChange={(open) => !open && setEditClient(null)}>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" size="sm" onClick={() => setEditClient(client)} data-testid={`button-edit-client-${client.id}`}>
+                          Edit
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+                        <DialogHeader><DialogTitle>Edit Client</DialogTitle></DialogHeader>
+                        {editClient && <ClientForm client={editClient} onSuccess={() => setEditClient(null)} />}
+                      </DialogContent>
+                    </Dialog>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => deleteMutation.mutate(client.id)}
+                      data-testid={`button-delete-client-${client.id}`}
+                    >
+                      Delete
+                    </Button>
                   </div>
-                )}
-                {client.address && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <MapPin className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{client.address}</span>
-                  </div>
-                )}
-                <div className="flex items-center gap-2 pt-2">
-                  <Dialog open={editClient?.id === client.id} onOpenChange={(open) => !open && setEditClient(null)}>
-                    <DialogTrigger asChild>
-                      <Button variant="outline" size="sm" onClick={() => setEditClient(client)} data-testid={`button-edit-client-${client.id}`}>
-                        Edit
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="max-w-lg">
-                      <DialogHeader><DialogTitle>Edit Client</DialogTitle></DialogHeader>
-                      {editClient && <ClientForm client={editClient} onSuccess={() => setEditClient(null)} />}
-                    </DialogContent>
-                  </Dialog>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => deleteMutation.mutate(client.id)}
-                    data-testid={`button-delete-client-${client.id}`}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>
