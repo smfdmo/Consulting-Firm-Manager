@@ -15,8 +15,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { ImageUpload } from "@/components/image-upload";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, Mail, Phone, MapPin, UserCheck, Pencil, Trash2, User, Crown, Building2 } from "lucide-react";
-import type { Associate } from "@shared/schema";
+import { Plus, Search, Mail, Phone, MapPin, UserCheck, Pencil, Trash2, User, Crown, Building2, FolderKanban, Receipt, DollarSign, ChevronDown, Send } from "lucide-react";
+import { formatCurrency, formatDate, getStatusColor } from "@/lib/formatters";
+import type { Associate, Project, ProjectAssignment, AssociateInvoice } from "@shared/schema";
 
 const roleColors: Record<string, string> = {
   "Owner": "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
@@ -197,8 +198,139 @@ function AssociateForm({ associate, onSuccess }: { associate?: Associate | null;
   );
 }
 
+function AssociateProjects({ associateId }: { associateId: number }) {
+  const { data: assignments = [] } = useQuery<ProjectAssignment[]>({
+    queryKey: ["/api/associates", associateId, "assignments"],
+  });
+
+  const { data: allProjects = [] } = useQuery<Project[]>({
+    queryKey: ["/api/projects"],
+  });
+
+  const projectMap = Object.fromEntries(allProjects.map(p => [p.id, p]));
+
+  return (
+    <div className="space-y-2 pt-2">
+      {assignments.length === 0 ? (
+        <p className="text-xs text-muted-foreground italic">No project assignments yet. Assign this associate to projects from the project detail page.</p>
+      ) : (
+        <div className="space-y-1.5">
+          {assignments.map(a => {
+            const project = projectMap[a.projectId];
+            return (
+              <div key={a.id} className="flex items-center gap-2 py-1.5 px-2 bg-muted/50 rounded-lg" data-testid={`assignment-row-${a.id}`}>
+                <FolderKanban className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span className="text-sm font-medium truncate flex-1">{project?.name || `Project #${a.projectId}`}</span>
+                {project && (
+                  <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 h-4 shrink-0 ${getStatusColor(project.status || "pipeline")}`}>
+                    {project.status}
+                  </Badge>
+                )}
+                {a.role && <Badge variant="outline" className="text-[10px]">{a.role}</Badge>}
+                {a.hourlyRate && (
+                  <span className="text-xs text-muted-foreground">${a.hourlyRate}/hr</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AssociateInvoices({ associateId }: { associateId: number }) {
+  const { toast } = useToast();
+
+  const { data: invoices = [] } = useQuery<AssociateInvoice[]>({
+    queryKey: ["/api/associates", associateId, "invoices"],
+  });
+
+  const { data: allProjects = [] } = useQuery<Project[]>({
+    queryKey: ["/api/projects"],
+  });
+
+  const projectMap = Object.fromEntries(allProjects.map(p => [p.id, p]));
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ id, status, paidDate }: { id: number; status: string; paidDate?: string }) =>
+      apiRequest("PATCH", `/api/associate-invoices/${id}`, { status, paidDate }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/associates", associateId, "invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/associate-invoices"] });
+      toast({ title: "Invoice updated" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/associate-invoices/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/associates", associateId, "invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/associate-invoices"] });
+      toast({ title: "Invoice deleted" });
+    },
+  });
+
+  const totalPaid = invoices.filter(i => i.status === "paid").reduce((sum, i) => sum + (parseFloat(i.amount || "0") || 0), 0);
+  const totalPending = invoices.filter(i => i.status === "pending").reduce((sum, i) => sum + (parseFloat(i.amount || "0") || 0), 0);
+
+  return (
+    <div className="space-y-2 pt-2">
+      {(totalPaid > 0 || totalPending > 0) && (
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="bg-muted/50 rounded-lg p-2">
+            <span className="text-muted-foreground">Pending</span>
+            <p className="font-semibold" data-testid={`text-pending-${associateId}`}>{formatCurrency(totalPending)}</p>
+          </div>
+          <div className="bg-muted/50 rounded-lg p-2">
+            <span className="text-muted-foreground">Paid</span>
+            <p className="font-semibold" data-testid={`text-paid-${associateId}`}>{formatCurrency(totalPaid)}</p>
+          </div>
+        </div>
+      )}
+
+      {invoices.length === 0 ? (
+        <p className="text-xs text-muted-foreground italic">No invoices yet. Add invoices from the Associate Invoices page.</p>
+      ) : (
+        <div className="space-y-1">
+          {invoices.map(inv => (
+            <div key={inv.id} className="flex items-center gap-2 py-1 text-xs" data-testid={`assoc-invoice-row-${inv.id}`}>
+              <span className="truncate flex-1">
+                {inv.invoiceNumber || inv.description || `Invoice #${inv.id}`}
+                {inv.projectId && projectMap[inv.projectId] && (
+                  <span className="text-muted-foreground ml-1">({projectMap[inv.projectId].name})</span>
+                )}
+              </span>
+              <span className="text-muted-foreground">{formatDate(inv.date)}</span>
+              <span className="font-medium">{formatCurrency(inv.amount)}</span>
+              <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 ${getStatusColor(inv.status || "pending")}`}>
+                {inv.status}
+              </Badge>
+              {inv.status === "pending" && (
+                <Button variant="ghost" size="sm" className="text-xs p-1" onClick={() => updateStatusMutation.mutate({ id: inv.id, status: "approved" })} data-testid={`button-approve-${inv.id}`}>
+                  <Send className="w-3 h-3" />
+                </Button>
+              )}
+              {inv.status === "approved" && (
+                <Button variant="ghost" size="sm" className="text-xs p-1" onClick={() => updateStatusMutation.mutate({ id: inv.id, status: "paid", paidDate: new Date().toISOString().split("T")[0] })} data-testid={`button-mark-paid-${inv.id}`}>
+                  <DollarSign className="w-3 h-3" />
+                </Button>
+              )}
+              {inv.status === "pending" && (
+                <Button variant="ghost" size="sm" className="text-xs p-1" onClick={() => deleteMutation.mutate(inv.id)} data-testid={`button-delete-assoc-invoice-${inv.id}`}>
+                  <Trash2 className="w-3 h-3" />
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AssociateCard({ associate }: { associate: Associate }) {
-  const [editOpen, setEditOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"projects" | "invoices" | "edit" | null>(null);
   const { toast } = useToast();
 
   const deleteMutation = useMutation({
@@ -210,9 +342,10 @@ function AssociateCard({ associate }: { associate: Associate }) {
   });
 
   const initials = associate.name.split(" ").map(n => n[0]).join("").toUpperCase();
+  const isExpanded = activeTab !== null;
 
   return (
-    <Card className="hover-elevate" data-testid={`card-associate-${associate.id}`}>
+    <Card className={`transition-all ${isExpanded ? "border-primary/30" : "hover-elevate"}`} data-testid={`card-associate-${associate.id}`}>
       <CardContent className="p-5">
         <div className="flex gap-4">
           <div className="shrink-0">
@@ -255,22 +388,9 @@ function AssociateCard({ associate }: { associate: Associate }) {
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <Dialog open={editOpen} onOpenChange={setEditOpen}>
-                  <DialogTrigger asChild>
-                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0" data-testid={`button-edit-associate-${associate.id}`}>
-                      <Pencil className="w-3.5 h-3.5" />
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-                    <DialogHeader><DialogTitle>Edit Associate</DialogTitle></DialogHeader>
-                    <AssociateForm associate={associate} onSuccess={() => setEditOpen(false)} />
-                  </DialogContent>
-                </Dialog>
-                <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => deleteMutation.mutate(associate.id)} data-testid={`button-delete-associate-${associate.id}`}>
-                  <Trash2 className="w-3.5 h-3.5" />
-                </Button>
-              </div>
+              <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => deleteMutation.mutate(associate.id)} data-testid={`button-delete-associate-${associate.id}`}>
+                <Trash2 className="w-3.5 h-3.5" />
+              </Button>
             </div>
 
             <div className="space-y-1">
@@ -302,6 +422,38 @@ function AssociateCard({ associate }: { associate: Associate }) {
               <p className="text-xs text-muted-foreground line-clamp-2 pt-1" data-testid={`text-associate-bio-${associate.id}`}>
                 {associate.bio}
               </p>
+            )}
+
+            <div className="flex items-center gap-1 border-t pt-2 mt-2">
+              <button
+                className={`px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${activeTab === "projects" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setActiveTab(activeTab === "projects" ? null : "projects")}
+                data-testid={`tab-projects-${associate.id}`}
+              >
+                <FolderKanban className="w-3 h-3 inline mr-1" />Projects
+              </button>
+              <button
+                className={`px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${activeTab === "invoices" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setActiveTab(activeTab === "invoices" ? null : "invoices")}
+                data-testid={`tab-invoices-${associate.id}`}
+              >
+                <Receipt className="w-3 h-3 inline mr-1" />Invoices
+              </button>
+              <button
+                className={`px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${activeTab === "edit" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setActiveTab(activeTab === "edit" ? null : "edit")}
+                data-testid={`tab-edit-${associate.id}`}
+              >
+                <Pencil className="w-3 h-3 inline mr-1" />Edit
+              </button>
+            </div>
+
+            {activeTab === "projects" && <AssociateProjects associateId={associate.id} />}
+            {activeTab === "invoices" && <AssociateInvoices associateId={associate.id} />}
+            {activeTab === "edit" && (
+              <div className="pt-2">
+                <AssociateForm associate={associate} onSuccess={() => setActiveTab(null)} />
+              </div>
             )}
           </div>
         </div>

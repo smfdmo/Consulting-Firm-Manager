@@ -166,6 +166,11 @@ export async function registerRoutes(
   });
 
   // Project Assignments
+  app.get("/api/associates/:associateId/assignments", async (req, res) => {
+    const data = await storage.getAssignmentsByAssociate(Number(req.params.associateId));
+    res.json(data);
+  });
+
   app.get("/api/projects/:projectId/assignments", async (req, res) => {
     const data = await storage.getProjectAssignments(Number(req.params.projectId));
     res.json(data);
