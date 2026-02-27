@@ -807,10 +807,118 @@ function ProjectUpdates({ projectId }: { projectId: number }) {
   );
 }
 
+function ProjectInvoicing({ clientId, project }: { clientId: number; project: Project }) {
+  const [createOpen, setCreateOpen] = useState(false);
+  const [viewInvoice, setViewInvoice] = useState<number | null>(null);
+  const { toast } = useToast();
+
+  const { data: invoices = [] } = useQuery<Invoice[]>({
+    queryKey: ["/api/invoices/project", project.id],
+  });
+
+  const finalizeMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("POST", `/api/invoices/${id}/finalize`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/project", project.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/client", clientId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({ title: "Invoice finalized" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/invoices/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/project", project.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/client", clientId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({ title: "Invoice deleted" });
+    },
+  });
+
+  const contractValue = parseFloat(project.budgetAmount || "0") || 0;
+  const totalBilled = invoices
+    .filter(i => i.status !== "draft")
+    .reduce((sum, i) => sum + (parseFloat(i.total || "0") || 0), 0);
+  const remaining = Math.max(0, contractValue - totalBilled);
+
+  if (viewInvoice) {
+    return (
+      <div className="space-y-2 pt-2">
+        <InvoiceDetailView invoiceId={viewInvoice} onClose={() => setViewInvoice(null)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2 pt-2">
+      <div className="grid grid-cols-3 gap-2 text-xs">
+        <div className="bg-muted/50 rounded-lg p-2">
+          <span className="text-muted-foreground">Contracted</span>
+          <p className="font-semibold" data-testid={`text-project-contract-${project.id}`}>{formatCurrency(contractValue)}</p>
+        </div>
+        <div className="bg-muted/50 rounded-lg p-2">
+          <span className="text-muted-foreground">Billed</span>
+          <p className="font-semibold" data-testid={`text-project-billed-${project.id}`}>{formatCurrency(totalBilled)}</p>
+        </div>
+        <div className="bg-muted/50 rounded-lg p-2">
+          <span className="text-muted-foreground">Remaining</span>
+          <p className="font-semibold" data-testid={`text-project-remaining-${project.id}`}>{formatCurrency(remaining)}</p>
+        </div>
+      </div>
+
+      {createOpen ? (
+        <div className="border rounded-lg p-3 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium">Create Progress Invoice</span>
+            <Button variant="ghost" size="sm" className="text-xs" onClick={() => setCreateOpen(false)} data-testid={`button-cancel-invoice-${project.id}`}>Cancel</Button>
+          </div>
+          <ProgressInvoiceCreator
+            clientId={clientId}
+            projectId={project.id}
+            onSuccess={() => setCreateOpen(false)}
+          />
+        </div>
+      ) : (
+        <Button variant="outline" size="sm" className="text-xs w-full" onClick={() => setCreateOpen(true)} data-testid={`button-new-project-invoice-${project.id}`}>
+          <Plus className="w-3 h-3 mr-1" />New Invoice
+        </Button>
+      )}
+
+      {invoices.length > 0 && (
+        <div className="space-y-1">
+          {invoices.map(inv => (
+            <div key={inv.id} className="flex items-center gap-2 py-1 text-xs" data-testid={`invoice-row-${inv.id}`}>
+              <button className="text-primary truncate flex-1 text-left" onClick={() => setViewInvoice(inv.id)} data-testid={`button-view-invoice-${inv.id}`}>
+                {inv.invoiceNumber}
+              </button>
+              <span className="text-muted-foreground">{formatDate(inv.date)}</span>
+              <span className="font-medium">{formatCurrency(inv.total)}</span>
+              <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 ${getStatusColor(inv.status || "draft")}`}>
+                {inv.status}
+              </Badge>
+              {inv.status === "draft" && (
+                <div className="flex gap-0.5">
+                  <Button variant="ghost" size="sm" className="text-xs p-1" onClick={() => finalizeMutation.mutate(inv.id)} data-testid={`button-finalize-${inv.id}`}>
+                    <Send className="w-3 h-3" />
+                  </Button>
+                  <Button variant="ghost" size="sm" className="text-xs p-1" onClick={() => deleteMutation.mutate(inv.id)} data-testid={`button-delete-invoice-${inv.id}`}>
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ClientProjects({ clientId }: { clientId: number }) {
   const [addOpen, setAddOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<"tasks" | "updates">("tasks");
+  const [activeTab, setActiveTab] = useState<"tasks" | "updates" | "invoices">("tasks");
   const [, navigate] = useLocation();
 
   const { data: projects = [] } = useQuery<Project[]>({
@@ -903,6 +1011,13 @@ function ClientProjects({ clientId }: { clientId: number }) {
                       >
                         <MessageSquare className="w-3 h-3 inline mr-1" />Updates
                       </button>
+                      <button
+                        className={`px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${activeTab === "invoices" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                        onClick={() => setActiveTab("invoices")}
+                        data-testid={`tab-invoices-${project.id}`}
+                      >
+                        <Receipt className="w-3 h-3 inline mr-1" />Invoices
+                      </button>
                       <div className="flex-1" />
                       <Button
                         variant="ghost"
@@ -917,6 +1032,7 @@ function ClientProjects({ clientId }: { clientId: number }) {
 
                     {activeTab === "tasks" && <ProjectTaskOrder projectId={project.id} />}
                     {activeTab === "updates" && <ProjectUpdates projectId={project.id} />}
+                    {activeTab === "invoices" && <ProjectInvoicing clientId={clientId} project={project} />}
                   </div>
                 )}
               </div>
@@ -1474,10 +1590,6 @@ export default function Clients() {
 
                   <div onClick={(e) => e.stopPropagation()}>
                     <ClientProjects clientId={client.id} />
-                  </div>
-
-                  <div onClick={(e) => e.stopPropagation()}>
-                    <ClientInvoicing client={client} />
                   </div>
 
                   <div className="space-y-1.5">
