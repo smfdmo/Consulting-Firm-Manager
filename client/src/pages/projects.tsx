@@ -26,6 +26,7 @@ const projectFormSchema = z.object({
   description: z.string().optional().default(""),
   status: z.string().default("pipeline"),
   contractType: z.string().default("hourly"),
+  billingMethod: z.string().default("fixed"),
   budgetAmount: z.string().optional().default(""),
   hourlyRate: z.string().optional().default(""),
   monthlyBillingAmount: z.string().optional().default(""),
@@ -46,6 +47,7 @@ function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; proje
       description: project?.description || "",
       status: project?.status || "pipeline",
       contractType: project?.contractType || "hourly",
+      billingMethod: project?.billingMethod || "fixed",
       budgetAmount: project?.budgetAmount || "",
       hourlyRate: project?.hourlyRate || "",
       monthlyBillingAmount: project?.monthlyBillingAmount || "",
@@ -64,6 +66,9 @@ function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; proje
       toast({ title: project ? "Project updated" : "Project created" });
     },
   });
+
+  const contractType = form.watch("contractType");
+  const billingMethod = form.watch("billingMethod");
 
   function onSubmit(values: ProjectFormValues) {
     createMutation.mutate({
@@ -101,7 +106,7 @@ function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; proje
             <FormItem>
               <FormLabel>Status</FormLabel>
               <Select value={field.value} onValueChange={field.onChange}>
-                <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                <FormControl><SelectTrigger data-testid="select-status"><SelectValue /></SelectTrigger></FormControl>
                 <SelectContent>
                   <SelectItem value="pipeline">Pipeline</SelectItem>
                   <SelectItem value="active">Active</SelectItem>
@@ -115,7 +120,7 @@ function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; proje
             <FormItem>
               <FormLabel>Contract Type</FormLabel>
               <Select value={field.value} onValueChange={field.onChange}>
-                <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                <FormControl><SelectTrigger data-testid="select-contract-type"><SelectValue /></SelectTrigger></FormControl>
                 <SelectContent>
                   <SelectItem value="hourly">Hourly</SelectItem>
                   <SelectItem value="flat">Flat Fee</SelectItem>
@@ -127,16 +132,40 @@ function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; proje
             </FormItem>
           )} />
         </div>
+        <FormField control={form.control} name="billingMethod" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Billing Method</FormLabel>
+            <Select value={field.value} onValueChange={field.onChange}>
+              <FormControl><SelectTrigger data-testid="select-billing-method"><SelectValue /></SelectTrigger></FormControl>
+              <SelectContent>
+                <SelectItem value="fixed">Fixed Price</SelectItem>
+                <SelectItem value="time_materials">Time &amp; Materials</SelectItem>
+                <SelectItem value="percentage_progress">Percentage / Progress</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground mt-1">
+              {field.value === "fixed" && "Invoice a set amount for the project or milestones."}
+              {field.value === "time_materials" && "Invoice based on tracked hours and expenses."}
+              {field.value === "percentage_progress" && "Invoice based on percentage of work completed."}
+            </p>
+          </FormItem>
+        )} />
         <div className="grid grid-cols-3 gap-4">
-          <FormField control={form.control} name="budgetAmount" render={({ field }) => (
-            <FormItem><FormLabel>Contracted Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} data-testid="input-budget" /></FormControl></FormItem>
-          )} />
-          <FormField control={form.control} name="hourlyRate" render={({ field }) => (
-            <FormItem><FormLabel>Hourly Rate</FormLabel><FormControl><Input type="number" step="0.01" {...field} data-testid="input-rate" /></FormControl></FormItem>
-          )} />
-          <FormField control={form.control} name="monthlyBillingAmount" render={({ field }) => (
-            <FormItem><FormLabel>Monthly Billing</FormLabel><FormControl><Input type="number" step="0.01" {...field} placeholder="$/month" data-testid="input-monthly-billing" /></FormControl></FormItem>
-          )} />
+          {(billingMethod === "fixed" || billingMethod === "percentage_progress" || contractType === "flat" || contractType === "nte") && (
+            <FormField control={form.control} name="budgetAmount" render={({ field }) => (
+              <FormItem><FormLabel>Contracted Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} data-testid="input-budget" /></FormControl></FormItem>
+            )} />
+          )}
+          {(billingMethod === "time_materials" || contractType === "hourly") && (
+            <FormField control={form.control} name="hourlyRate" render={({ field }) => (
+              <FormItem><FormLabel>Hourly Rate</FormLabel><FormControl><Input type="number" step="0.01" {...field} data-testid="input-rate" /></FormControl></FormItem>
+            )} />
+          )}
+          {(contractType === "monthly" || contractType === "retainer") && (
+            <FormField control={form.control} name="monthlyBillingAmount" render={({ field }) => (
+              <FormItem><FormLabel>Monthly Billing</FormLabel><FormControl><Input type="number" step="0.01" {...field} placeholder="$/month" data-testid="input-monthly-billing" /></FormControl></FormItem>
+            )} />
+          )}
         </div>
         <div className="grid grid-cols-2 gap-4">
           <FormField control={form.control} name="startDate" render={({ field }) => (

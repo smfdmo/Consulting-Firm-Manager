@@ -80,6 +80,7 @@ export const projects = pgTable("projects", {
   description: text("description"),
   status: text("status").default("pipeline"),
   contractType: text("contract_type").default("hourly"),
+  billingMethod: text("billing_method").default("fixed"),
   budgetAmount: decimal("budget_amount", { precision: 12, scale: 2 }),
   hourlyRate: decimal("hourly_rate", { precision: 8, scale: 2 }),
   monthlyBillingAmount: decimal("monthly_billing_amount", { precision: 12, scale: 2 }),

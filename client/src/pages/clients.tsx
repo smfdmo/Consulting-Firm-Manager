@@ -457,6 +457,7 @@ const clientProjectFormSchema = z.object({
   description: z.string().optional().default(""),
   status: z.string().default("pipeline"),
   contractType: z.string().default("hourly"),
+  billingMethod: z.string().default("fixed"),
   budgetAmount: z.string().optional().default(""),
   hourlyRate: z.string().optional().default(""),
   monthlyBillingAmount: z.string().optional().default(""),
@@ -473,6 +474,7 @@ function ClientProjectForm({ clientId, onSuccess }: { clientId: number; onSucces
       description: "",
       status: "pipeline",
       contractType: "hourly",
+      billingMethod: "fixed",
       budgetAmount: "",
       hourlyRate: "",
       monthlyBillingAmount: "",
@@ -491,6 +493,9 @@ function ClientProjectForm({ clientId, onSuccess }: { clientId: number; onSucces
       toast({ title: "Project created" });
     },
   });
+
+  const contractType = form.watch("contractType");
+  const billingMethod = form.watch("billingMethod");
 
   function onSubmit(values: z.infer<typeof clientProjectFormSchema>) {
     createMutation.mutate({
@@ -544,16 +549,40 @@ function ClientProjectForm({ clientId, onSuccess }: { clientId: number; onSucces
             </FormItem>
           )} />
         </div>
+        <FormField control={form.control} name="billingMethod" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Billing Method</FormLabel>
+            <Select value={field.value} onValueChange={field.onChange}>
+              <FormControl><SelectTrigger data-testid={`select-billing-method-${clientId}`}><SelectValue /></SelectTrigger></FormControl>
+              <SelectContent>
+                <SelectItem value="fixed">Fixed Price</SelectItem>
+                <SelectItem value="time_materials">Time &amp; Materials</SelectItem>
+                <SelectItem value="percentage_progress">Percentage / Progress</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground mt-1">
+              {field.value === "fixed" && "Invoice a set amount for the project or milestones."}
+              {field.value === "time_materials" && "Invoice based on tracked hours and expenses."}
+              {field.value === "percentage_progress" && "Invoice based on percentage of work completed."}
+            </p>
+          </FormItem>
+        )} />
         <div className="grid grid-cols-3 gap-3">
-          <FormField control={form.control} name="budgetAmount" render={({ field }) => (
-            <FormItem><FormLabel>Contracted Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl></FormItem>
-          )} />
-          <FormField control={form.control} name="hourlyRate" render={({ field }) => (
-            <FormItem><FormLabel>Hourly Rate</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl></FormItem>
-          )} />
-          <FormField control={form.control} name="monthlyBillingAmount" render={({ field }) => (
-            <FormItem><FormLabel>Monthly</FormLabel><FormControl><Input type="number" step="0.01" {...field} placeholder="$/mo" /></FormControl></FormItem>
-          )} />
+          {(billingMethod === "fixed" || billingMethod === "percentage_progress" || contractType === "flat" || contractType === "nte") && (
+            <FormField control={form.control} name="budgetAmount" render={({ field }) => (
+              <FormItem><FormLabel>Contracted Amount</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl></FormItem>
+            )} />
+          )}
+          {(billingMethod === "time_materials" || contractType === "hourly") && (
+            <FormField control={form.control} name="hourlyRate" render={({ field }) => (
+              <FormItem><FormLabel>Hourly Rate</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl></FormItem>
+            )} />
+          )}
+          {(contractType === "monthly" || contractType === "retainer") && (
+            <FormField control={form.control} name="monthlyBillingAmount" render={({ field }) => (
+              <FormItem><FormLabel>Monthly</FormLabel><FormControl><Input type="number" step="0.01" {...field} placeholder="$/mo" /></FormControl></FormItem>
+            )} />
+          )}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <FormField control={form.control} name="startDate" render={({ field }) => (
