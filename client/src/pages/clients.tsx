@@ -19,10 +19,12 @@ import { getStatusColor } from "@/lib/formatters";
 import type { Client } from "@shared/schema";
 import apTritonLogo from "@assets/image_1772154110057.jpeg";
 import lindaFireLogo from "@assets/MagicEraser_260201_195444_1772154165379.png";
+import fdacLogo from "@assets/fdac_logo_1772154199546.jpg";
 
 const clientLogos: Record<string, string> = {
   "AP Triton": apTritonLogo,
   "Linda Fire District": lindaFireLogo,
+  "FDAC": fdacLogo,
 };
 
 const clientFormSchema = z.object({
