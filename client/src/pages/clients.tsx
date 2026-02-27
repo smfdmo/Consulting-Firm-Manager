@@ -27,6 +27,7 @@ import sacFireLogo from "@assets/image_1772154335732.jpeg";
 import cameronParkLogo from "@assets/image_1772154383054.jpeg";
 import folsomLogo from "@assets/image_1772154401055.png";
 import tribalFireLogo from "@assets/RedHawk_Logo_Transparent_1772154541122.png";
+import spsLogo from "@assets/fulllogo_transparent_nobuffer_copy_1772156313728.png";
 
 const clientLogos: Record<string, string> = {
   "AP Triton": apTritonLogo,
@@ -38,6 +39,7 @@ const clientLogos: Record<string, string> = {
   "Cameron Park": cameronParkLogo,
   "Folsom": folsomLogo,
   "Tribal Fire": tribalFireLogo,
+  "Strategic Public Safety Solutions": spsLogo,
 };
 
 const clientFormSchema = z.object({
