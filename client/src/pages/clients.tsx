@@ -15,8 +15,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon } from "lucide-react";
+import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon, ChevronRight } from "lucide-react";
 import { getStatusColor } from "@/lib/formatters";
+import { useLocation } from "wouter";
 import type { Client, Contact } from "@shared/schema";
 import apTritonLogo from "@assets/image_1772154110057.jpeg";
 import lindaFireLogo from "@assets/MagicEraser_260201_195444_1772154165379.png";
@@ -367,6 +368,7 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
 }
 
 export default function Clients() {
+  const [, navigate] = useLocation();
   const [createOpen, setCreateOpen] = useState(false);
   const [editClient, setEditClient] = useState<Client | null>(null);
   const [search, setSearch] = useState("");
@@ -461,7 +463,12 @@ export default function Clients() {
           {filtered.map((client) => {
             const logo = clientLogos[client.name];
             return (
-              <Card key={client.id} className="hover-elevate" data-testid={`card-client-${client.id}`}>
+              <Card
+                key={client.id}
+                className="hover-elevate cursor-pointer transition-colors hover:border-primary/30"
+                data-testid={`card-client-${client.id}`}
+                onClick={() => navigate(`/clients/${client.id}`)}
+              >
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -478,7 +485,7 @@ export default function Clients() {
                         </div>
                       )}
                       <div className="min-w-0">
-                        <CardTitle className="text-base font-semibold truncate" data-testid={`text-client-name-${client.id}`}>
+                        <CardTitle className="text-base font-semibold truncate text-primary" data-testid={`text-client-name-${client.id}`}>
                           {client.name}
                         </CardTitle>
                         <Badge variant="secondary" className={`mt-1 text-xs ${getStatusColor(client.contractStatus || "prospect")}`}>
@@ -486,9 +493,10 @@ export default function Clients() {
                         </Badge>
                       </div>
                     </div>
+                    <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0 mt-1" />
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="space-y-3" onClick={(e) => e.stopPropagation()}>
                   <ClientContacts clientId={client.id} />
 
                   <div className="space-y-1.5">

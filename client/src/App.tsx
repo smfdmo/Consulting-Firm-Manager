@@ -19,12 +19,14 @@ import Associates from "@/pages/associates";
 import AssociateInvoicesPage from "@/pages/associate-invoices";
 import ClientPortal from "@/pages/client-portal";
 import ProjectDetail from "@/pages/project-detail";
+import ClientDetail from "@/pages/client-detail";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/today" component={Today} />
+      <Route path="/clients/:id" component={ClientDetail} />
       <Route path="/clients" component={Clients} />
       <Route path="/associates" component={Associates} />
       <Route path="/projects/:id" component={ProjectDetail} />
