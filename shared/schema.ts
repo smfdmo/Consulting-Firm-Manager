@@ -54,6 +54,7 @@ export const contacts = pgTable("contacts", {
 export const associates = pgTable("associates", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   name: text("name").notNull(),
+  company: text("company"),
   role: text("role").notNull(),
   email: text("email"),
   phone: text("phone"),

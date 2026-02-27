@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, Mail, Phone, MapPin, UserCheck, Pencil, Trash2, User, Crown } from "lucide-react";
+import { Plus, Search, Mail, Phone, MapPin, UserCheck, Pencil, Trash2, User, Crown, Building2 } from "lucide-react";
 import type { Associate } from "@shared/schema";
 
 const roleColors: Record<string, string> = {
@@ -26,6 +26,7 @@ const roleColors: Record<string, string> = {
 
 const associateFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
+  company: z.string().optional().default(""),
   role: z.string().min(1, "Role is required"),
   email: z.string().optional().default(""),
   phone: z.string().optional().default(""),
@@ -45,6 +46,7 @@ function AssociateForm({ associate, onSuccess }: { associate?: Associate | null;
     resolver: zodResolver(associateFormSchema),
     defaultValues: {
       name: associate?.name || "",
+      company: associate?.company || "",
       role: associate?.role || "Associate",
       email: associate?.email || "",
       phone: associate?.phone || "",
@@ -75,23 +77,35 @@ function AssociateForm({ associate, onSuccess }: { associate?: Associate | null;
   });
 
   function onSubmit(values: AssociateFormValues) {
+    const data = {
+      ...values,
+      company: values.company || null,
+    };
     if (associate) {
-      updateMutation.mutate(values);
+      updateMutation.mutate(data);
     } else {
-      createMutation.mutate(values);
+      createMutation.mutate(data);
     }
   }
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <FormField control={form.control} name="name" render={({ field }) => (
-          <FormItem>
-            <FormLabel>Full Name</FormLabel>
-            <FormControl><Input {...field} data-testid="input-associate-name" /></FormControl>
-            <FormMessage />
-          </FormItem>
-        )} />
+        <div className="grid grid-cols-2 gap-4">
+          <FormField control={form.control} name="name" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Full Name</FormLabel>
+              <FormControl><Input {...field} data-testid="input-associate-name" /></FormControl>
+              <FormMessage />
+            </FormItem>
+          )} />
+          <FormField control={form.control} name="company" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Company</FormLabel>
+              <FormControl><Input {...field} placeholder="e.g., ABC Consulting LLC" data-testid="input-associate-company" /></FormControl>
+            </FormItem>
+          )} />
+        </div>
         <div className="grid grid-cols-2 gap-4">
           <FormField control={form.control} name="role" render={({ field }) => (
             <FormItem>
@@ -221,6 +235,11 @@ function AssociateCard({ associate }: { associate: Associate }) {
                   </h3>
                   {associate.role === "Owner" && <Crown className="w-4 h-4 text-amber-500 shrink-0" />}
                 </div>
+                {associate.company && (
+                  <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5" data-testid={`text-associate-company-${associate.id}`}>
+                    <Building2 className="w-3 h-3" />{associate.company}
+                  </p>
+                )}
                 <div className="flex items-center gap-2 mt-1">
                   <Badge variant="secondary" className={`text-xs ${roleColors[associate.role] || ""}`} data-testid={`badge-role-${associate.id}`}>
                     {associate.role}
