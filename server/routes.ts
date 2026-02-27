@@ -383,6 +383,16 @@ export async function registerRoutes(
     res.json(data);
   });
 
+  app.get("/api/invoices/client/:clientId", async (req, res) => {
+    const data = await storage.getInvoicesByClient(Number(req.params.clientId));
+    res.json(data);
+  });
+
+  app.get("/api/invoices/project/:projectId", async (req, res) => {
+    const data = await storage.getInvoicesByProject(Number(req.params.projectId));
+    res.json(data);
+  });
+
   app.get("/api/invoices/:id", async (req, res) => {
     const invoice = await storage.getInvoice(Number(req.params.id));
     if (!invoice) return res.status(404).json({ message: "Invoice not found" });
@@ -415,9 +425,157 @@ export async function registerRoutes(
     res.json(invoice);
   });
 
+  app.get("/api/invoices/:id/snapshots", async (req, res) => {
+    const data = await storage.getProgressSnapshots(Number(req.params.id));
+    res.json(data);
+  });
+
   app.delete("/api/invoices/:id", async (req, res) => {
+    const invoice = await storage.getInvoice(Number(req.params.id));
+    if (invoice) {
+      await storage.deleteProgressSnapshotsByInvoice(invoice.id);
+      await storage.deleteInvoiceLineItems(invoice.id);
+    }
     await storage.deleteInvoice(Number(req.params.id));
     res.status(204).send();
+  });
+
+  app.post("/api/progress-invoices", async (req, res) => {
+    try {
+      const { clientId, projectId, date, dueDate, notes, taskUpdates } = req.body;
+
+      if (!clientId || !projectId || !date || !taskUpdates || !Array.isArray(taskUpdates)) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      const project = await storage.getProject(projectId);
+      if (!project) return res.status(404).json({ message: "Project not found" });
+
+      const projectTasks = await storage.getTasksByProject(projectId);
+      const existingInvoices = await storage.getInvoicesByProject(projectId);
+
+      const allInvoices = await storage.getInvoices();
+      const maxNum = allInvoices.reduce((max, inv) => {
+        const num = parseInt(inv.invoiceNumber.replace(/\D/g, "")) || 0;
+        return num > max ? num : max;
+      }, 0);
+      const invoiceNumber = `INV-${String(maxNum + 1).padStart(4, "0")}`;
+
+      const contractValue = parseFloat(project.budgetAmount || "0");
+
+      const snapshotData: Array<{
+        taskId: number;
+        taskTitle: string;
+        taskBudget: number;
+        percentComplete: number;
+        earnedToDate: number;
+        previouslyBilled: number;
+        amountDue: number;
+        remainingBalance: number;
+      }> = [];
+
+      let invoiceTotal = 0;
+
+      for (const update of taskUpdates) {
+        const task = projectTasks.find(t => t.id === update.taskId);
+        if (!task) continue;
+
+        const taskBudget = parseFloat(update.taskBudget || task.taskBudget || "0");
+        let pctComplete = Math.min(100, Math.max(0, parseFloat(update.percentComplete || "0")));
+
+        const earnedToDate = Math.round((taskBudget * pctComplete / 100) * 100) / 100;
+
+        let previouslyBilled = 0;
+        for (const inv of existingInvoices) {
+          if (inv.status === "draft" && inv.id !== undefined) continue;
+          const snapshots = await storage.getProgressSnapshots(inv.id);
+          const taskSnap = snapshots.find(s => s.taskId === update.taskId);
+          if (taskSnap) {
+            previouslyBilled += parseFloat(taskSnap.amountDue || "0");
+          }
+        }
+
+        let amountDue = Math.max(0, earnedToDate - previouslyBilled);
+        if (previouslyBilled + amountDue > taskBudget) {
+          amountDue = Math.max(0, taskBudget - previouslyBilled);
+        }
+        const remainingBalance = Math.max(0, taskBudget - previouslyBilled - amountDue);
+
+        amountDue = Math.round(amountDue * 100) / 100;
+
+        snapshotData.push({
+          taskId: update.taskId,
+          taskTitle: task.title,
+          taskBudget,
+          percentComplete: pctComplete,
+          earnedToDate,
+          previouslyBilled,
+          amountDue,
+          remainingBalance: Math.round(remainingBalance * 100) / 100,
+        });
+
+        invoiceTotal += amountDue;
+
+        await storage.updateTask(update.taskId, {
+          taskBudget: String(taskBudget),
+          percentComplete: String(pctComplete),
+        });
+      }
+
+      if (invoiceTotal > contractValue) {
+        invoiceTotal = contractValue;
+      }
+
+      const invoice = await storage.createInvoice({
+        invoiceNumber,
+        type: "progress",
+        clientId,
+        projectId,
+        date,
+        dueDate: dueDate || null,
+        status: "draft",
+        subtotal: String(Math.round(invoiceTotal * 100) / 100),
+        tax: "0",
+        total: String(Math.round(invoiceTotal * 100) / 100),
+        notes: notes || null,
+      });
+
+      for (const snap of snapshotData) {
+        await storage.createProgressSnapshot({
+          invoiceId: invoice.id,
+          taskId: snap.taskId,
+          taskTitle: snap.taskTitle,
+          taskBudget: String(snap.taskBudget),
+          percentComplete: String(snap.percentComplete),
+          earnedToDate: String(snap.earnedToDate),
+          previouslyBilled: String(snap.previouslyBilled),
+          amountDue: String(snap.amountDue),
+          remainingBalance: String(snap.remainingBalance),
+        });
+
+        await storage.createInvoiceLineItem({
+          invoiceId: invoice.id,
+          description: snap.taskTitle,
+          quantity: "1",
+          rate: String(snap.amountDue),
+          amount: String(snap.amountDue),
+        });
+      }
+
+      res.status(201).json(invoice);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Failed to create progress invoice" });
+    }
+  });
+
+  app.post("/api/invoices/:id/finalize", async (req, res) => {
+    const invoice = await storage.getInvoice(Number(req.params.id));
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    if (invoice.status !== "draft") {
+      return res.status(400).json({ message: "Only draft invoices can be finalized" });
+    }
+    const updated = await storage.updateInvoice(invoice.id, { status: "sent" });
+    res.json(updated);
   });
 
   // Payments

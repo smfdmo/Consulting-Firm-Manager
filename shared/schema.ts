@@ -22,6 +22,9 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
 });
 
+export const billingMethodEnum = ["fixed", "time_materials", "percentage_progress"] as const;
+export type BillingMethod = (typeof billingMethodEnum)[number];
+
 export const clients = pgTable("clients", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   name: text("name").notNull(),
@@ -35,6 +38,7 @@ export const clients = pgTable("clients", {
   notes: text("notes"),
   contractStatus: text("contract_status").default("prospect"),
   billingTerms: text("billing_terms"),
+  billingMethod: text("billing_method").default("fixed"),
   portalToken: text("portal_token"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -122,6 +126,8 @@ export const tasks = pgTable("tasks", {
   priority: text("priority").default("medium"),
   dueDate: date("due_date"),
   assignedEntity: text("assigned_entity").default("SPS"),
+  taskBudget: decimal("task_budget", { precision: 12, scale: 2 }),
+  percentComplete: decimal("percent_complete", { precision: 5, scale: 2 }).default("0"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -160,6 +166,7 @@ export const invoices = pgTable("invoices", {
   invoiceNumber: text("invoice_number").notNull().unique(),
   type: text("type").notNull(),
   clientId: integer("client_id"),
+  projectId: integer("project_id"),
   date: date("date").notNull(),
   dueDate: date("due_date"),
   status: text("status").default("draft"),
@@ -191,6 +198,20 @@ export const payments = pgTable("payments", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const progressSnapshots = pgTable("progress_snapshots", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  invoiceId: integer("invoice_id").notNull(),
+  taskId: integer("task_id").notNull(),
+  taskTitle: text("task_title").notNull(),
+  taskBudget: decimal("task_budget", { precision: 12, scale: 2 }).notNull(),
+  percentComplete: decimal("percent_complete", { precision: 5, scale: 2 }).notNull(),
+  earnedToDate: decimal("earned_to_date", { precision: 12, scale: 2 }).notNull(),
+  previouslyBilled: decimal("previously_billed", { precision: 12, scale: 2 }).notNull(),
+  amountDue: decimal("amount_due", { precision: 12, scale: 2 }).notNull(),
+  remainingBalance: decimal("remaining_balance", { precision: 12, scale: 2 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true });
 export const insertClientSchema = createInsertSchema(clients).omit({ id: true, createdAt: true });
 export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true });
@@ -205,6 +226,7 @@ export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true,
 export const insertInvoiceSchema = createInsertSchema(invoices).omit({ id: true, createdAt: true });
 export const insertInvoiceLineItemSchema = createInsertSchema(invoiceLineItems).omit({ id: true });
 export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true, createdAt: true });
+export const insertProgressSnapshotSchema = createInsertSchema(progressSnapshots).omit({ id: true, createdAt: true });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -234,6 +256,8 @@ export type InsertInvoiceLineItem = z.infer<typeof insertInvoiceLineItemSchema>;
 export type InvoiceLineItem = typeof invoiceLineItems.$inferSelect;
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
 export type Payment = typeof payments.$inferSelect;
+export type InsertProgressSnapshot = z.infer<typeof insertProgressSnapshotSchema>;
+export type ProgressSnapshot = typeof progressSnapshots.$inferSelect;
 
 export const uploads = pgTable("uploads", {
   id: text("id").primaryKey(),

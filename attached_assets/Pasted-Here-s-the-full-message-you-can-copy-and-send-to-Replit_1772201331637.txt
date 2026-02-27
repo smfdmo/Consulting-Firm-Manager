@@ -1,0 +1,127 @@
+Here’s the full message you can copy and send to Replit:
+
+⸻
+
+We need to build a Percentage-Based Progress invoicing feature inside our company management app.
+
+This must live as an Invoicing tab on each Client card, and it should only activate when the client’s Billing Method is set to “Percentage-Based Progress” (selected during Client Setup or Client Edit).
+
+1) Billing Method (Client Setup + Client Edit)
+
+Add a required field on the Client profile:
+	•	Fixed Invoice
+	•	Time & Materials
+	•	Percentage-Based Progress
+
+Behavior:
+	•	If Billing Method = Percentage-Based Progress: enable the progress invoicing system described below.
+	•	If Billing Method ≠ Percentage-Based Progress: hide percent-complete fields and use standard/manual invoicing behavior for that billing type.
+
+2) Data Structure
+
+Each Client can have multiple Projects.
+Each Project:
+	•	Has a fixed total contract value
+	•	Is broken into multiple fixed-fee Tasks
+	•	Can produce multiple invoices over time
+
+Each Task must include:
+	•	Task code/name
+	•	Description
+	•	Fixed task budget (dollar amount)
+	•	Cumulative % complete (0–100)
+	•	Total previously billed (calculated from prior invoices)
+	•	Remaining balance (calculated)
+
+Each Invoice must include:
+	•	Invoice header (invoice number, date, client info, project reference, status)
+	•	Line items by task
+	•	Stored snapshot values for historical accuracy (see section 5)
+
+3) Core Business Logic (Progress Billing)
+
+This is fixed-fee progress billing, not time-and-materials.
+
+For each task, calculate:
+
+Earned to Date
+= Task Budget × (Cumulative % Complete / 100)
+
+Amount Due This Invoice
+= Earned to Date − Total Previously Billed
+
+Rules:
+	•	If Amount Due is negative, treat it as 0.
+	•	Prevent billing more than the task budget (hard cap).
+	•	Prevent % complete above 100%.
+	•	Prevent total billed for the project from exceeding the project contract value.
+	•	Invoice totals should be auto-calculated (not manually overridden) when using Percentage-Based Progress.
+
+4) Invoice Creation Workflow (Client Card → Invoicing Tab)
+
+When creating a new invoice under a client:
+	1.	User selects the Project.
+	2.	User updates the cumulative % complete for each task (as of this invoice date).
+	3.	System automatically calculates:
+	•	Earned to Date (per task)
+	•	Previously Billed (per task)
+	•	Amount Due This Invoice (per task)
+	4.	Invoice total = sum of all task Amount Due This Invoice.
+	5.	Invoice is created as Draft, then can be finalized.
+	6.	Once finalized (or sent), it is locked and cannot be recalculated retroactively.
+
+5) Historical Integrity (Must Not Change Past Invoices)
+
+Each invoice must store a point-in-time snapshot per task, including:
+	•	Task budget at time of billing
+	•	Cumulative % complete at time of billing
+	•	Amount billed for that task on that invoice
+
+If a user later changes task percentages, it must only impact future invoices, never past invoices.
+
+6) UI Requirements (Client → Invoicing Tab)
+
+Show the following:
+
+Client-level summary:
+	•	Total active contract value (sum of project contract values)
+	•	Total billed to date (across all projects)
+	•	Total remaining balance
+
+Project-level view:
+	•	Contract value
+	•	Total billed
+	•	Remaining balance
+	•	Overall % complete (optional rollup)
+
+Invoice list view:
+	•	Invoice #
+	•	Date
+	•	Project
+	•	Amount
+	•	Status (Draft / Sent / Paid)
+
+Invoice detail view:
+	•	Task table with: Task Code, Description, Task Budget, Cumulative % Complete, Previously Billed, Amount Due This Invoice, Remaining Balance
+	•	Totals
+
+7) Billing Method Change Safeguards
+
+If changing billing method away from Percentage-Based Progress:
+	•	Warn user if progress projects/tasks/invoices exist
+	•	Do not modify historical invoices
+	•	Disable progress calculation going forward
+	•	If a draft progress invoice exists, prevent switching until it’s resolved (finalized or deleted)
+
+8) Goal / Outcome
+
+This feature should:
+	•	Support fixed-fee task-based projects billed by cumulative progress
+	•	Automatically calculate invoice amounts using earned-to-date minus prior billing
+	•	Prevent double billing and overbilling
+	•	Preserve an audit trail with immutable invoices
+	•	Remove the need for external spreadsheet tracking
+
+Build this as a clean, scalable module integrated into the existing Client card structure, supporting multiple projects and invoices per client.
+
+⸻

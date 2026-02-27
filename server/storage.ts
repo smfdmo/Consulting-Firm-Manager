@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import {
-  clients, contacts, associates, projects, projectAssignments, associateInvoices, projectUpdates, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments,
+  clients, contacts, associates, projects, projectAssignments, associateInvoices, projectUpdates, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments, progressSnapshots,
   type InsertClient, type Client,
   type InsertContact, type Contact,
   type InsertAssociate, type Associate,
@@ -15,6 +15,7 @@ import {
   type InsertInvoice, type Invoice,
   type InsertInvoiceLineItem, type InvoiceLineItem,
   type InsertPayment, type Payment,
+  type InsertProgressSnapshot, type ProgressSnapshot,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -94,6 +95,13 @@ export interface IStorage {
   getPaymentsByInvoice(invoiceId: number): Promise<Payment[]>;
   createPayment(data: InsertPayment): Promise<Payment>;
   deletePayment(id: number): Promise<void>;
+
+  getProgressSnapshots(invoiceId: number): Promise<ProgressSnapshot[]>;
+  getProgressSnapshotsByTask(taskId: number): Promise<ProgressSnapshot[]>;
+  createProgressSnapshot(data: InsertProgressSnapshot): Promise<ProgressSnapshot>;
+  deleteProgressSnapshotsByInvoice(invoiceId: number): Promise<void>;
+  getInvoicesByClient(clientId: number): Promise<Invoice[]>;
+  getInvoicesByProject(projectId: number): Promise<Invoice[]>;
 
   getDashboardStats(): Promise<any>;
 }
@@ -562,6 +570,31 @@ export class DatabaseStorage implements IStorage {
       totalProjects: allProjects.length,
       totalClients: allClients.length,
     };
+  }
+
+  async getProgressSnapshots(invoiceId: number): Promise<ProgressSnapshot[]> {
+    return db.select().from(progressSnapshots).where(eq(progressSnapshots.invoiceId, invoiceId));
+  }
+
+  async getProgressSnapshotsByTask(taskId: number): Promise<ProgressSnapshot[]> {
+    return db.select().from(progressSnapshots).where(eq(progressSnapshots.taskId, taskId));
+  }
+
+  async createProgressSnapshot(data: InsertProgressSnapshot): Promise<ProgressSnapshot> {
+    const [snapshot] = await db.insert(progressSnapshots).values(data).returning();
+    return snapshot;
+  }
+
+  async deleteProgressSnapshotsByInvoice(invoiceId: number): Promise<void> {
+    await db.delete(progressSnapshots).where(eq(progressSnapshots.invoiceId, invoiceId));
+  }
+
+  async getInvoicesByClient(clientId: number): Promise<Invoice[]> {
+    return db.select().from(invoices).where(eq(invoices.clientId, clientId)).orderBy(desc(invoices.createdAt));
+  }
+
+  async getInvoicesByProject(projectId: number): Promise<Invoice[]> {
+    return db.select().from(invoices).where(eq(invoices.projectId, projectId)).orderBy(desc(invoices.createdAt));
   }
 }
 

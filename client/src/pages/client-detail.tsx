@@ -251,6 +251,7 @@ const clientFormSchema = z.object({
   website: z.string().optional().default(""),
   logoUrl: z.string().optional().default(""),
   billingTerms: z.string().optional().default(""),
+  billingMethod: z.string().default("fixed"),
   notes: z.string().optional().default(""),
   contractStatus: z.string().default("prospect"),
 });
@@ -272,6 +273,7 @@ function EditClientForm({ client, onSuccess }: { client: Client; onSuccess: () =
       website: client.website || "",
       logoUrl: client.logoUrl || "",
       billingTerms: client.billingTerms || "",
+      billingMethod: client.billingMethod || "fixed",
       notes: client.notes || "",
       contractStatus: client.contractStatus || "prospect",
     },
@@ -332,7 +334,7 @@ function EditClientForm({ client, onSuccess }: { client: Client; onSuccess: () =
                 </FormControl>
               </FormItem>
             )} />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <FormField control={form.control} name="contractStatus" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Status</FormLabel>
@@ -344,6 +346,21 @@ function EditClientForm({ client, onSuccess }: { client: Client; onSuccess: () =
                       <SelectItem value="prospect">Prospect</SelectItem>
                       <SelectItem value="active">Active</SelectItem>
                       <SelectItem value="inactive">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="billingMethod" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Billing Method</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-edit-billing-method"><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="fixed">Fixed Invoice</SelectItem>
+                      <SelectItem value="time_materials">Time & Materials</SelectItem>
+                      <SelectItem value="percentage_progress">% Progress</SelectItem>
                     </SelectContent>
                   </Select>
                 </FormItem>

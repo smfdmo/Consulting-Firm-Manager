@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,10 +16,10 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { ImageUpload } from "@/components/image-upload";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon, ChevronRight, FolderKanban, ChevronDown, ListTodo, Calendar, CalendarClock } from "lucide-react";
+import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon, ChevronRight, FolderKanban, ChevronDown, ListTodo, Calendar, CalendarClock, Receipt, Eye, Lock, Send } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/lib/formatters";
 import { useLocation } from "wouter";
-import type { Client, Contact, Project, Task } from "@shared/schema";
+import type { Client, Contact, Project, Task, Invoice, ProgressSnapshot } from "@shared/schema";
 import apTritonLogo from "@assets/image_1772154110057.jpeg";
 import lindaFireLogo from "@assets/MagicEraser_260201_195444_1772154165379.png";
 import fdacLogo from "@assets/fdac_logo_1772154199546.jpg";
@@ -54,6 +54,7 @@ const clientFormSchema = z.object({
   website: z.string().optional().default(""),
   logoUrl: z.string().optional().default(""),
   billingTerms: z.string().optional().default(""),
+  billingMethod: z.string().default("fixed"),
   notes: z.string().optional().default(""),
   contractStatus: z.string().default("prospect"),
 });
@@ -286,6 +287,7 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
       website: client?.website || "",
       logoUrl: client?.logoUrl || "",
       billingTerms: client?.billingTerms || "",
+      billingMethod: client?.billingMethod || "fixed",
       notes: client?.notes || "",
       contractStatus: client?.contractStatus || "prospect",
     },
@@ -359,7 +361,7 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
                 </FormControl>
               </FormItem>
             )} />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <FormField control={form.control} name="contractStatus" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Status</FormLabel>
@@ -371,6 +373,21 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
                       <SelectItem value="prospect">Prospect</SelectItem>
                       <SelectItem value="active">Active</SelectItem>
                       <SelectItem value="inactive">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="billingMethod" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Billing Method</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-billing-method"><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="fixed">Fixed Invoice</SelectItem>
+                      <SelectItem value="time_materials">Time & Materials</SelectItem>
+                      <SelectItem value="percentage_progress">% Progress</SelectItem>
                     </SelectContent>
                   </Select>
                 </FormItem>
@@ -558,6 +575,7 @@ function ClientProjectForm({ clientId, onSuccess }: { clientId: number; onSucces
 
 function ProjectTaskOrder({ projectId }: { projectId: number }) {
   const [taskTitle, setTaskTitle] = useState("");
+  const [taskBudgetInput, setTaskBudgetInput] = useState("");
   const { toast } = useToast();
 
   const { data: tasks = [] } = useQuery<Task[]>({
@@ -565,11 +583,12 @@ function ProjectTaskOrder({ projectId }: { projectId: number }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: (title: string) => apiRequest("POST", "/api/tasks", { title, projectId }),
+    mutationFn: (data: { title: string; taskBudget?: string }) => apiRequest("POST", "/api/tasks", { ...data, projectId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks/project", projectId] });
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
       setTaskTitle("");
+      setTaskBudgetInput("");
       toast({ title: "Task added" });
     },
   });
@@ -580,6 +599,14 @@ function ProjectTaskOrder({ projectId }: { projectId: number }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks/project", projectId] });
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+    },
+  });
+
+  const updateBudgetMutation = useMutation({
+    mutationFn: ({ id, taskBudget }: { id: number; taskBudget: string }) =>
+      apiRequest("PATCH", `/api/tasks/${id}`, { taskBudget }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks/project", projectId] });
     },
   });
 
@@ -594,25 +621,36 @@ function ProjectTaskOrder({ projectId }: { projectId: number }) {
 
   const openTasks = tasks.filter(t => t.status !== "done");
   const doneTasks = tasks.filter(t => t.status === "done");
+  const totalBudget = tasks.reduce((sum, t) => sum + (parseFloat(t.taskBudget || "0") || 0), 0);
 
   return (
     <div className="space-y-2 pt-2">
       <div className="flex items-center gap-2">
         <Input
-          placeholder="Add task..."
+          placeholder="Task title..."
           value={taskTitle}
           onChange={(e) => setTaskTitle(e.target.value)}
-          className="h-7 text-xs flex-1"
+          className="text-xs flex-1"
           data-testid={`input-task-order-${projectId}`}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && taskTitle.trim()) createMutation.mutate(taskTitle.trim());
+            if (e.key === "Enter" && taskTitle.trim()) {
+              createMutation.mutate({ title: taskTitle.trim(), taskBudget: taskBudgetInput || undefined });
+            }
           }}
+        />
+        <Input
+          type="number"
+          step="0.01"
+          placeholder="Budget $"
+          value={taskBudgetInput}
+          onChange={(e) => setTaskBudgetInput(e.target.value)}
+          className="text-xs w-24"
+          data-testid={`input-task-budget-new-${projectId}`}
         />
         <Button
           size="sm"
-          className="h-7 text-xs px-2"
           disabled={!taskTitle.trim() || createMutation.isPending}
-          onClick={() => createMutation.mutate(taskTitle.trim())}
+          onClick={() => createMutation.mutate({ title: taskTitle.trim(), taskBudget: taskBudgetInput || undefined })}
           data-testid={`button-add-task-order-${projectId}`}
         >
           <Plus className="w-3 h-3" />
@@ -627,18 +665,28 @@ function ProjectTaskOrder({ projectId }: { projectId: number }) {
             <div key={task.id} className="flex items-center gap-2 py-0.5 group" data-testid={`task-order-item-${task.id}`}>
               <Checkbox
                 checked={false}
-                className="h-3.5 w-3.5"
                 onCheckedChange={() => toggleMutation.mutate({ id: task.id, status: "done" })}
                 data-testid={`checkbox-task-${task.id}`}
               />
               <span className="text-xs truncate flex-1">{task.title}</span>
-              {task.priority && task.priority !== "medium" && (
-                <Badge variant="secondary" className={`text-[10px] px-1 py-0 ${getPriorityColor(task.priority)}`}>{task.priority}</Badge>
-              )}
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="$0"
+                className="text-xs w-20 text-right"
+                defaultValue={task.taskBudget || ""}
+                onBlur={(e) => {
+                  const val = e.target.value;
+                  if (val !== (task.taskBudget || "")) {
+                    updateBudgetMutation.mutate({ id: task.id, taskBudget: val || "0" });
+                  }
+                }}
+                data-testid={`input-task-budget-${task.id}`}
+              />
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-5 w-5 p-0 opacity-0 group-hover:opacity-100"
+                className="p-0 opacity-0 group-hover:opacity-100"
                 onClick={() => deleteMutation.mutate(task.id)}
                 data-testid={`button-delete-task-${task.id}`}
               >
@@ -650,15 +698,17 @@ function ProjectTaskOrder({ projectId }: { projectId: number }) {
             <div key={task.id} className="flex items-center gap-2 py-0.5 group" data-testid={`task-order-done-${task.id}`}>
               <Checkbox
                 checked={true}
-                className="h-3.5 w-3.5"
                 onCheckedChange={() => toggleMutation.mutate({ id: task.id, status: "todo" })}
                 data-testid={`checkbox-task-done-${task.id}`}
               />
               <span className="text-xs truncate flex-1 line-through text-muted-foreground">{task.title}</span>
+              {task.taskBudget && (
+                <span className="text-xs text-muted-foreground">{formatCurrency(task.taskBudget)}</span>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-5 w-5 p-0 opacity-0 group-hover:opacity-100"
+                className="p-0 opacity-0 group-hover:opacity-100"
                 onClick={() => deleteMutation.mutate(task.id)}
                 data-testid={`button-delete-task-done-${task.id}`}
               >
@@ -666,6 +716,12 @@ function ProjectTaskOrder({ projectId }: { projectId: number }) {
               </Button>
             </div>
           ))}
+          {totalBudget > 0 && (
+            <div className="flex items-center justify-end gap-2 pt-1 text-xs font-medium border-t">
+              <span className="text-muted-foreground">Total:</span>
+              <span data-testid={`text-total-task-budget-${projectId}`}>{formatCurrency(totalBudget)}</span>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -779,6 +835,416 @@ function ClientProjects({ clientId }: { clientId: number }) {
               </div>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProgressInvoiceCreator({ clientId, projectId, onSuccess }: { clientId: number; projectId: number; onSuccess: () => void }) {
+  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [dueDate, setDueDate] = useState("");
+  const [notes, setNotes] = useState("");
+  const [taskUpdates, setTaskUpdates] = useState<Record<number, { percentComplete: string; taskBudget: string }>>({});
+  const { toast } = useToast();
+
+  const { data: tasks = [] } = useQuery<Task[]>({
+    queryKey: ["/api/tasks/project", projectId],
+  });
+
+  const { data: existingInvoices = [] } = useQuery<Invoice[]>({
+    queryKey: ["/api/invoices/project", projectId],
+  });
+
+  const [snapshotCache, setSnapshotCache] = useState<Record<number, ProgressSnapshot[]>>({});
+
+  const finalizedInvoiceIds = existingInvoices
+    .filter(inv => inv.status !== "draft")
+    .map(inv => inv.id)
+    .sort()
+    .join(",");
+
+  useEffect(() => {
+    if (!finalizedInvoiceIds) return;
+    const ids = finalizedInvoiceIds.split(",").map(Number);
+    let cancelled = false;
+    (async () => {
+      const cache: Record<number, ProgressSnapshot[]> = {};
+      for (const id of ids) {
+        const res = await fetch(`/api/invoices/${id}/snapshots`);
+        if (res.ok && !cancelled) cache[id] = await res.json();
+      }
+      if (!cancelled) setSnapshotCache(cache);
+    })();
+    return () => { cancelled = true; };
+  }, [finalizedInvoiceIds]);
+
+  const createMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/progress-invoices", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/client", clientId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/project", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks/project", projectId] });
+      onSuccess();
+      toast({ title: "Progress invoice created" });
+    },
+    onError: (err: any) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  function getPreviouslyBilled(taskId: number): number {
+    let total = 0;
+    for (const [, snaps] of Object.entries(snapshotCache)) {
+      const s = snaps.find(s => s.taskId === taskId);
+      if (s) total += parseFloat(s.amountDue || "0");
+    }
+    return total;
+  }
+
+  function calcTask(task: Task) {
+    const update = taskUpdates[task.id];
+    const budget = parseFloat(update?.taskBudget || task.taskBudget || "0") || 0;
+    const pct = Math.min(100, Math.max(0, parseFloat(update?.percentComplete || task.percentComplete || "0") || 0));
+    const earned = Math.round((budget * pct / 100) * 100) / 100;
+    const prevBilled = getPreviouslyBilled(task.id);
+    let due = Math.max(0, earned - prevBilled);
+    if (prevBilled + due > budget) due = Math.max(0, budget - prevBilled);
+    due = Math.round(due * 100) / 100;
+    const remaining = Math.round(Math.max(0, budget - prevBilled - due) * 100) / 100;
+    return { budget, pct, earned, prevBilled, due, remaining };
+  }
+
+  const tasksWithBudget = tasks.filter(t => parseFloat(t.taskBudget || "0") > 0 || taskUpdates[t.id]?.taskBudget);
+  const invoiceTotal = tasksWithBudget.reduce((sum, t) => sum + calcTask(t).due, 0);
+
+  function handleSubmit() {
+    const updates = tasksWithBudget.map(t => ({
+      taskId: t.id,
+      percentComplete: taskUpdates[t.id]?.percentComplete || t.percentComplete || "0",
+      taskBudget: taskUpdates[t.id]?.taskBudget || t.taskBudget || "0",
+    }));
+    createMutation.mutate({
+      clientId,
+      projectId,
+      date,
+      dueDate: dueDate || null,
+      notes: notes || null,
+      taskUpdates: updates,
+    });
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="text-xs font-medium">Invoice Date</label>
+          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} data-testid="input-progress-date" />
+        </div>
+        <div>
+          <label className="text-xs font-medium">Due Date</label>
+          <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} data-testid="input-progress-due-date" />
+        </div>
+      </div>
+
+      {tasksWithBudget.length === 0 ? (
+        <p className="text-xs text-muted-foreground italic">No tasks with budgets. Add task budgets first via the Task Order tab.</p>
+      ) : (
+        <div className="border rounded-lg overflow-hidden">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-muted/50 text-muted-foreground">
+                <th className="text-left p-2">Task</th>
+                <th className="text-right p-2">Budget</th>
+                <th className="text-right p-2">% Complete</th>
+                <th className="text-right p-2">Earned</th>
+                <th className="text-right p-2">Prev Billed</th>
+                <th className="text-right p-2 font-semibold">Due</th>
+                <th className="text-right p-2">Remaining</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tasksWithBudget.map(task => {
+                const calc = calcTask(task);
+                return (
+                  <tr key={task.id} className="border-t" data-testid={`progress-row-${task.id}`}>
+                    <td className="p-2 truncate max-w-[120px]">{task.title}</td>
+                    <td className="p-2 text-right">{formatCurrency(calc.budget)}</td>
+                    <td className="p-2 text-right">
+                      <Input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        className="w-16 text-xs text-right inline-block"
+                        value={taskUpdates[task.id]?.percentComplete ?? task.percentComplete ?? "0"}
+                        onChange={(e) => setTaskUpdates(prev => ({
+                          ...prev,
+                          [task.id]: { ...prev[task.id], percentComplete: e.target.value, taskBudget: prev[task.id]?.taskBudget || task.taskBudget || "0" },
+                        }))}
+                        data-testid={`input-pct-${task.id}`}
+                      />
+                    </td>
+                    <td className="p-2 text-right">{formatCurrency(calc.earned)}</td>
+                    <td className="p-2 text-right">{formatCurrency(calc.prevBilled)}</td>
+                    <td className="p-2 text-right font-semibold">{formatCurrency(calc.due)}</td>
+                    <td className="p-2 text-right text-muted-foreground">{formatCurrency(calc.remaining)}</td>
+                  </tr>
+                );
+              })}
+              <tr className="border-t bg-muted/30 font-semibold">
+                <td className="p-2" colSpan={5}>Invoice Total</td>
+                <td className="p-2 text-right">{formatCurrency(invoiceTotal)}</td>
+                <td className="p-2"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div>
+        <label className="text-xs font-medium">Notes</label>
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional invoice notes..." data-testid="input-progress-notes" />
+      </div>
+
+      <div className="flex justify-end">
+        <Button
+          onClick={handleSubmit}
+          disabled={createMutation.isPending || tasksWithBudget.length === 0 || invoiceTotal <= 0}
+          data-testid="button-create-progress-invoice"
+        >
+          Create Draft Invoice ({formatCurrency(invoiceTotal)})
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function InvoiceDetailView({ invoiceId, onClose }: { invoiceId: number; onClose: () => void }) {
+  const { data: snapshots = [] } = useQuery<ProgressSnapshot[]>({
+    queryKey: ["/api/invoices", invoiceId, "snapshots"],
+  });
+
+  const { data: invoiceData } = useQuery<Invoice & { lineItems: any[] }>({
+    queryKey: ["/api/invoices", invoiceId],
+  });
+
+  if (!invoiceData) return null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <span className="text-sm font-semibold" data-testid={`text-invoice-detail-num-${invoiceId}`}>{invoiceData.invoiceNumber}</span>
+          <Badge variant="secondary" className={`ml-2 text-[10px] ${getStatusColor(invoiceData.status || "draft")}`}>
+            {invoiceData.status}
+          </Badge>
+        </div>
+        <Button variant="ghost" size="sm" onClick={onClose} data-testid="button-close-invoice-detail">Close</Button>
+      </div>
+
+      <div className="text-xs text-muted-foreground flex gap-4">
+        <span>Date: {formatDate(invoiceData.date)}</span>
+        {invoiceData.dueDate && <span>Due: {formatDate(invoiceData.dueDate)}</span>}
+        <span className="font-semibold">Total: {formatCurrency(invoiceData.total)}</span>
+      </div>
+
+      {snapshots.length > 0 && (
+        <div className="border rounded-lg overflow-hidden">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-muted/50 text-muted-foreground">
+                <th className="text-left p-2">Task</th>
+                <th className="text-right p-2">Budget</th>
+                <th className="text-right p-2">% Complete</th>
+                <th className="text-right p-2">Earned</th>
+                <th className="text-right p-2">Prev Billed</th>
+                <th className="text-right p-2 font-semibold">Billed</th>
+                <th className="text-right p-2">Remaining</th>
+              </tr>
+            </thead>
+            <tbody>
+              {snapshots.map(snap => (
+                <tr key={snap.id} className="border-t" data-testid={`snapshot-row-${snap.id}`}>
+                  <td className="p-2 truncate max-w-[120px]">{snap.taskTitle}</td>
+                  <td className="p-2 text-right">{formatCurrency(snap.taskBudget)}</td>
+                  <td className="p-2 text-right">{snap.percentComplete}%</td>
+                  <td className="p-2 text-right">{formatCurrency(snap.earnedToDate)}</td>
+                  <td className="p-2 text-right">{formatCurrency(snap.previouslyBilled)}</td>
+                  <td className="p-2 text-right font-semibold">{formatCurrency(snap.amountDue)}</td>
+                  <td className="p-2 text-right text-muted-foreground">{formatCurrency(snap.remainingBalance)}</td>
+                </tr>
+              ))}
+              <tr className="border-t bg-muted/30 font-semibold">
+                <td className="p-2" colSpan={5}>Total</td>
+                <td className="p-2 text-right">{formatCurrency(invoiceData.total)}</td>
+                <td className="p-2"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {invoiceData.notes && (
+        <p className="text-xs text-muted-foreground">{invoiceData.notes}</p>
+      )}
+    </div>
+  );
+}
+
+function ClientInvoicing({ client }: { client: Client }) {
+  const [createOpen, setCreateOpen] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<number | null>(null);
+  const [viewInvoice, setViewInvoice] = useState<number | null>(null);
+  const { toast } = useToast();
+
+  const isProgressBilling = client.billingMethod === "percentage_progress";
+
+  const { data: projects = [] } = useQuery<Project[]>({
+    queryKey: ["/api/projects/client", client.id],
+  });
+
+  const { data: clientInvoices = [] } = useQuery<Invoice[]>({
+    queryKey: ["/api/invoices/client", client.id],
+  });
+
+  const finalizeMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("POST", `/api/invoices/${id}/finalize`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/client", client.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({ title: "Invoice finalized" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/invoices/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/client", client.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({ title: "Invoice deleted" });
+    },
+  });
+
+  const progressInvoices = clientInvoices.filter(i => i.type === "progress");
+  const totalBilled = progressInvoices
+    .filter(i => i.status !== "draft")
+    .reduce((sum, i) => sum + parseFloat(i.total || "0"), 0);
+  const totalContractValue = projects.reduce((sum, p) => sum + parseFloat(p.budgetAmount || "0"), 0);
+  const totalRemaining = Math.max(0, totalContractValue - totalBilled);
+
+  if (!isProgressBilling) {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <Receipt className="w-3 h-3" />
+          Invoicing
+        </div>
+        <p className="text-xs text-muted-foreground italic">
+          Billing method: {client.billingMethod === "time_materials" ? "Time & Materials" : "Fixed Invoice"}. Progress billing is not enabled for this client.
+        </p>
+      </div>
+    );
+  }
+
+  if (viewInvoice) {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <Receipt className="w-3 h-3" />
+          Invoice Detail
+        </div>
+        <InvoiceDetailView invoiceId={viewInvoice} onClose={() => setViewInvoice(null)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <Receipt className="w-3 h-3" />
+          Invoicing
+        </div>
+        {!createOpen && (
+          <Button variant="ghost" size="sm" className="text-xs" onClick={() => setCreateOpen(true)} data-testid={`button-new-invoice-${client.id}`}>
+            <Plus className="w-3 h-3 mr-1" />New Invoice
+          </Button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 text-xs">
+        <div className="bg-muted/50 rounded-lg p-2">
+          <span className="text-muted-foreground">Contract Value</span>
+          <p className="font-semibold" data-testid={`text-contract-value-${client.id}`}>{formatCurrency(totalContractValue)}</p>
+        </div>
+        <div className="bg-muted/50 rounded-lg p-2">
+          <span className="text-muted-foreground">Billed</span>
+          <p className="font-semibold" data-testid={`text-total-billed-${client.id}`}>{formatCurrency(totalBilled)}</p>
+        </div>
+        <div className="bg-muted/50 rounded-lg p-2">
+          <span className="text-muted-foreground">Remaining</span>
+          <p className="font-semibold" data-testid={`text-remaining-${client.id}`}>{formatCurrency(totalRemaining)}</p>
+        </div>
+      </div>
+
+      {createOpen && (
+        <div className="border rounded-lg p-3 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium">Create Progress Invoice</span>
+            <Button variant="ghost" size="sm" className="text-xs" onClick={() => { setCreateOpen(false); setSelectedProject(null); }}>Cancel</Button>
+          </div>
+          {!selectedProject ? (
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium">Select Project</label>
+              {projects.length === 0 ? (
+                <p className="text-xs text-muted-foreground italic">No projects. Add a project first.</p>
+              ) : (
+                <Select value="" onValueChange={(val) => setSelectedProject(Number(val))}>
+                  <SelectTrigger data-testid="select-invoice-project"><SelectValue placeholder="Choose project..." /></SelectTrigger>
+                  <SelectContent>
+                    {projects.map(p => (
+                      <SelectItem key={p.id} value={String(p.id)}>{p.name} {p.budgetAmount ? `(${formatCurrency(p.budgetAmount)})` : ""}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          ) : (
+            <ProgressInvoiceCreator
+              clientId={client.id}
+              projectId={selectedProject}
+              onSuccess={() => { setCreateOpen(false); setSelectedProject(null); }}
+            />
+          )}
+        </div>
+      )}
+
+      {progressInvoices.length > 0 && (
+        <div className="space-y-1">
+          {progressInvoices.map(inv => (
+            <div key={inv.id} className="flex items-center gap-2 py-1 text-xs" data-testid={`invoice-row-${inv.id}`}>
+              <button className="text-primary truncate flex-1 text-left" onClick={() => setViewInvoice(inv.id)} data-testid={`button-view-invoice-${inv.id}`}>
+                {inv.invoiceNumber}
+              </button>
+              <span className="text-muted-foreground">{formatDate(inv.date)}</span>
+              <span className="font-medium">{formatCurrency(inv.total)}</span>
+              <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 ${getStatusColor(inv.status || "draft")}`}>
+                {inv.status}
+              </Badge>
+              {inv.status === "draft" && (
+                <div className="flex gap-0.5">
+                  <Button variant="ghost" size="sm" className="text-xs p-1" onClick={() => finalizeMutation.mutate(inv.id)} data-testid={`button-finalize-${inv.id}`}>
+                    <Send className="w-3 h-3" />
+                  </Button>
+                  <Button variant="ghost" size="sm" className="text-xs p-1" onClick={() => deleteMutation.mutate(inv.id)} data-testid={`button-delete-invoice-${inv.id}`}>
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -921,6 +1387,10 @@ export default function Clients() {
 
                   <div onClick={(e) => e.stopPropagation()}>
                     <ClientProjects clientId={client.id} />
+                  </div>
+
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <ClientInvoicing client={client} />
                   </div>
 
                   <div className="space-y-1.5">
