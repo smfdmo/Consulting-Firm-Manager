@@ -14,9 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, FolderKanban, Calendar, DollarSign, Users, UserPlus, X, CalendarClock, ExternalLink } from "lucide-react";
+import { Plus, Search, FolderKanban, Calendar, DollarSign, Users, UserPlus, X, CalendarClock, ExternalLink, Eye } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate } from "@/lib/formatters";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import type { Project, Client, Associate, ProjectAssignment } from "@shared/schema";
 
 const projectFormSchema = z.object({
@@ -394,6 +394,11 @@ export default function Projects() {
                     <ProjectAssignments projectId={project.id} />
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    <Link href={`/projects/${project.id}`}>
+                      <Button variant="default" size="sm" data-testid={`button-view-project-${project.id}`}>
+                        <Eye className="w-3.5 h-3.5 mr-1" />View
+                      </Button>
+                    </Link>
                     <Dialog open={editProject?.id === project.id} onOpenChange={(open) => !open && setEditProject(null)}>
                       <DialogTrigger asChild>
                         <Button variant="outline" size="sm" onClick={() => setEditProject(project)} data-testid={`button-edit-project-${project.id}`}>
