@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { Shield, LogIn, KeyRound, ArrowLeft } from "lucide-react";
+import { LogIn, KeyRound, ArrowLeft } from "lucide-react";
+import spsLogo from "@assets/fulllogo_transparent_nobuffer_copy_1772211201266.png";
 
 export default function Login({ onLogin }: { onLogin: () => void }) {
   const [username, setUsername] = useState("");
@@ -47,11 +48,8 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center space-y-2">
-          <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
-            <Shield className="w-6 h-6 text-primary" />
-          </div>
+          <img src={spsLogo} alt="Strategic Public Safety Solutions" className="mx-auto h-20 object-contain" data-testid="img-login-logo" />
           <CardTitle className="text-xl">Consulting Firm Manager</CardTitle>
-          <p className="text-sm text-muted-foreground">Strategic Public Safety Solutions</p>
         </CardHeader>
         <CardContent>
           {showForgot ? (
