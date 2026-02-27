@@ -86,6 +86,14 @@ function AdminLayout() {
 function AuthenticatedApp({ user }: { user: any }) {
   const [viewAsAssociateId, setViewAsAssociateId] = useState<number | null>(null);
 
+  function handleSetViewAs(id: number | null) {
+    if (id !== null) {
+      queryClient.invalidateQueries({ queryKey: ["/api/associates", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+    }
+    setViewAsAssociateId(id);
+  }
+
   if (user.role === "associate") {
     return <AssociatePortal user={user} />;
   }
@@ -93,14 +101,14 @@ function AuthenticatedApp({ user }: { user: any }) {
   if (viewAsAssociateId !== null) {
     const fakeUser = { ...user, associateId: viewAsAssociateId, role: "associate" };
     return (
-      <ViewAsContext.Provider value={{ viewAsAssociateId, setViewAsAssociateId }}>
-        <AssociatePortal user={fakeUser} onExitViewAs={() => setViewAsAssociateId(null)} />
+      <ViewAsContext.Provider value={{ viewAsAssociateId, setViewAsAssociateId: handleSetViewAs }}>
+        <AssociatePortal user={fakeUser} onExitViewAs={() => handleSetViewAs(null)} />
       </ViewAsContext.Provider>
     );
   }
 
   return (
-    <ViewAsContext.Provider value={{ viewAsAssociateId, setViewAsAssociateId }}>
+    <ViewAsContext.Provider value={{ viewAsAssociateId, setViewAsAssociateId: handleSetViewAs }}>
       <AdminLayout />
     </ViewAsContext.Provider>
   );

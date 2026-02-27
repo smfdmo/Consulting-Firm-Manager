@@ -25,25 +25,30 @@ export default function AssociatePortal({ user, onExitViewAs }: { user: any; onE
   const { data: associate } = useQuery<Associate>({
     queryKey: ["/api/associates", user.associateId],
     enabled: !!user.associateId,
+    staleTime: 0,
   });
 
   const { data: assignments = [] } = useQuery<ProjectAssignment[]>({
     queryKey: ["/api/associates", user.associateId, "assignments"],
     enabled: !!user.associateId,
+    staleTime: 0,
   });
 
   const { data: allProjects = [] } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
+    staleTime: 0,
   });
 
   const { data: entries = [] } = useQuery<TimeEntry[]>({
     queryKey: ["/api/associates", user.associateId, "time-entries"],
     enabled: !!user.associateId,
+    staleTime: 0,
   });
 
   const { data: invoices = [] } = useQuery<AssociateInvoice[]>({
     queryKey: ["/api/associates", user.associateId, "invoices"],
     enabled: !!user.associateId,
+    staleTime: 0,
   });
 
   async function handleLogout() {
