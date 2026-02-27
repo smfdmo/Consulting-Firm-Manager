@@ -16,10 +16,10 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { ImageUpload } from "@/components/image-upload";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon, ChevronRight } from "lucide-react";
-import { getStatusColor } from "@/lib/formatters";
+import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon, ChevronRight, FolderKanban, ChevronDown, ListTodo, Calendar, CalendarClock } from "lucide-react";
+import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/lib/formatters";
 import { useLocation } from "wouter";
-import type { Client, Contact } from "@shared/schema";
+import type { Client, Contact, Project, Task } from "@shared/schema";
 import apTritonLogo from "@assets/image_1772154110057.jpeg";
 import lindaFireLogo from "@assets/MagicEraser_260201_195444_1772154165379.png";
 import fdacLogo from "@assets/fdac_logo_1772154199546.jpg";
@@ -435,6 +435,356 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
   );
 }
 
+const clientProjectFormSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  description: z.string().optional().default(""),
+  status: z.string().default("pipeline"),
+  contractType: z.string().default("hourly"),
+  budgetAmount: z.string().optional().default(""),
+  hourlyRate: z.string().optional().default(""),
+  monthlyBillingAmount: z.string().optional().default(""),
+  startDate: z.string().optional().default(""),
+  endDate: z.string().optional().default(""),
+});
+
+function ClientProjectForm({ clientId, onSuccess }: { clientId: number; onSuccess: () => void }) {
+  const { toast } = useToast();
+  const form = useForm<z.infer<typeof clientProjectFormSchema>>({
+    resolver: zodResolver(clientProjectFormSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      status: "pipeline",
+      contractType: "hourly",
+      budgetAmount: "",
+      hourlyRate: "",
+      monthlyBillingAmount: "",
+      startDate: "",
+      endDate: "",
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/projects", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects/client", clientId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard"] });
+      onSuccess();
+      toast({ title: "Project created" });
+    },
+  });
+
+  function onSubmit(values: z.infer<typeof clientProjectFormSchema>) {
+    createMutation.mutate({
+      ...values,
+      clientId,
+      budgetAmount: values.budgetAmount || null,
+      hourlyRate: values.hourlyRate || null,
+      monthlyBillingAmount: values.monthlyBillingAmount || null,
+      startDate: values.startDate || null,
+      endDate: values.endDate || null,
+    });
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField control={form.control} name="name" render={({ field }) => (
+          <FormItem><FormLabel>Project Name</FormLabel><FormControl><Input {...field} data-testid={`input-new-project-name-${clientId}`} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="description" render={({ field }) => (
+          <FormItem><FormLabel>Description</FormLabel><FormControl><Input {...field} data-testid={`input-new-project-desc-${clientId}`} /></FormControl></FormItem>
+        )} />
+        <div className="grid grid-cols-2 gap-3">
+          <FormField control={form.control} name="status" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Status</FormLabel>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                <SelectContent>
+                  <SelectItem value="pipeline">Pipeline</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="on hold">On Hold</SelectItem>
+                  <SelectItem value="closed">Closed</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormItem>
+          )} />
+          <FormField control={form.control} name="contractType" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Contract Type</FormLabel>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                <SelectContent>
+                  <SelectItem value="hourly">Hourly</SelectItem>
+                  <SelectItem value="flat">Flat Fee</SelectItem>
+                  <SelectItem value="retainer">Retainer</SelectItem>
+                  <SelectItem value="monthly">Monthly</SelectItem>
+                  <SelectItem value="nte">Not to Exceed</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormItem>
+          )} />
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <FormField control={form.control} name="budgetAmount" render={({ field }) => (
+            <FormItem><FormLabel>Budget</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl></FormItem>
+          )} />
+          <FormField control={form.control} name="hourlyRate" render={({ field }) => (
+            <FormItem><FormLabel>Hourly Rate</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl></FormItem>
+          )} />
+          <FormField control={form.control} name="monthlyBillingAmount" render={({ field }) => (
+            <FormItem><FormLabel>Monthly</FormLabel><FormControl><Input type="number" step="0.01" {...field} placeholder="$/mo" /></FormControl></FormItem>
+          )} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField control={form.control} name="startDate" render={({ field }) => (
+            <FormItem><FormLabel>Start Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl></FormItem>
+          )} />
+          <FormField control={form.control} name="endDate" render={({ field }) => (
+            <FormItem><FormLabel>End Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl></FormItem>
+          )} />
+        </div>
+        <div className="flex justify-end pt-2">
+          <Button type="submit" disabled={createMutation.isPending} data-testid={`button-save-new-project-${clientId}`}>
+            Create Project
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
+
+function ProjectTaskOrder({ projectId }: { projectId: number }) {
+  const [taskTitle, setTaskTitle] = useState("");
+  const { toast } = useToast();
+
+  const { data: tasks = [] } = useQuery<Task[]>({
+    queryKey: ["/api/tasks/project", projectId],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (title: string) => apiRequest("POST", "/api/tasks", { title, projectId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks/project", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      setTaskTitle("");
+      toast({ title: "Task added" });
+    },
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: string }) =>
+      apiRequest("PATCH", `/api/tasks/${id}`, { status }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks/project", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/tasks/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks/project", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({ title: "Task removed" });
+    },
+  });
+
+  const openTasks = tasks.filter(t => t.status !== "done");
+  const doneTasks = tasks.filter(t => t.status === "done");
+
+  return (
+    <div className="space-y-2 pt-2">
+      <div className="flex items-center gap-2">
+        <Input
+          placeholder="Add task..."
+          value={taskTitle}
+          onChange={(e) => setTaskTitle(e.target.value)}
+          className="h-7 text-xs flex-1"
+          data-testid={`input-task-order-${projectId}`}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && taskTitle.trim()) createMutation.mutate(taskTitle.trim());
+          }}
+        />
+        <Button
+          size="sm"
+          className="h-7 text-xs px-2"
+          disabled={!taskTitle.trim() || createMutation.isPending}
+          onClick={() => createMutation.mutate(taskTitle.trim())}
+          data-testid={`button-add-task-order-${projectId}`}
+        >
+          <Plus className="w-3 h-3" />
+        </Button>
+      </div>
+
+      {tasks.length === 0 ? (
+        <p className="text-xs text-muted-foreground italic">No tasks yet</p>
+      ) : (
+        <div className="space-y-0.5">
+          {openTasks.map(task => (
+            <div key={task.id} className="flex items-center gap-2 py-0.5 group" data-testid={`task-order-item-${task.id}`}>
+              <Checkbox
+                checked={false}
+                className="h-3.5 w-3.5"
+                onCheckedChange={() => toggleMutation.mutate({ id: task.id, status: "done" })}
+                data-testid={`checkbox-task-${task.id}`}
+              />
+              <span className="text-xs truncate flex-1">{task.title}</span>
+              {task.priority && task.priority !== "medium" && (
+                <Badge variant="secondary" className={`text-[10px] px-1 py-0 ${getPriorityColor(task.priority)}`}>{task.priority}</Badge>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-5 w-5 p-0 opacity-0 group-hover:opacity-100"
+                onClick={() => deleteMutation.mutate(task.id)}
+                data-testid={`button-delete-task-${task.id}`}
+              >
+                <Trash2 className="w-2.5 h-2.5" />
+              </Button>
+            </div>
+          ))}
+          {doneTasks.map(task => (
+            <div key={task.id} className="flex items-center gap-2 py-0.5 group" data-testid={`task-order-done-${task.id}`}>
+              <Checkbox
+                checked={true}
+                className="h-3.5 w-3.5"
+                onCheckedChange={() => toggleMutation.mutate({ id: task.id, status: "todo" })}
+                data-testid={`checkbox-task-done-${task.id}`}
+              />
+              <span className="text-xs truncate flex-1 line-through text-muted-foreground">{task.title}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-5 w-5 p-0 opacity-0 group-hover:opacity-100"
+                onClick={() => deleteMutation.mutate(task.id)}
+                data-testid={`button-delete-task-done-${task.id}`}
+              >
+                <Trash2 className="w-2.5 h-2.5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ClientProjects({ clientId }: { clientId: number }) {
+  const [addOpen, setAddOpen] = useState(false);
+  const [expandedProject, setExpandedProject] = useState<number | null>(null);
+  const [showTaskOrder, setShowTaskOrder] = useState<number | null>(null);
+  const [, navigate] = useLocation();
+
+  const { data: projects = [] } = useQuery<Project[]>({
+    queryKey: ["/api/projects/client", clientId],
+  });
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <FolderKanban className="w-3 h-3" />
+          Projects ({projects.length})
+        </div>
+        <Dialog open={addOpen} onOpenChange={setAddOpen}>
+          <DialogTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" data-testid={`button-add-project-${clientId}`}>
+              <Plus className="w-3 h-3 mr-1" />Add
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+            <DialogHeader><DialogTitle>New Project</DialogTitle></DialogHeader>
+            <ClientProjectForm clientId={clientId} onSuccess={() => setAddOpen(false)} />
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {projects.length === 0 ? (
+        <p className="text-xs text-muted-foreground italic">No projects yet</p>
+      ) : (
+        <div className="space-y-1.5">
+          {projects.map((project) => {
+            const isExpanded = expandedProject === project.id;
+            const isTaskOrderOpen = showTaskOrder === project.id;
+
+            return (
+              <div
+                key={project.id}
+                className="bg-muted/50 rounded-lg overflow-hidden"
+                data-testid={`project-card-${project.id}`}
+              >
+                <button
+                  className="w-full flex items-center gap-2 p-2.5 text-left transition-colors"
+                  onClick={() => setExpandedProject(isExpanded ? null : project.id)}
+                  data-testid={`button-toggle-project-${project.id}`}
+                >
+                  <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground shrink-0 transition-transform ${isExpanded ? "" : "-rotate-90"}`} />
+                  <FolderKanban className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <span className="text-sm font-medium truncate flex-1">{project.name}</span>
+                  <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 h-4 shrink-0 ${getStatusColor(project.status || "pipeline")}`}>
+                    {project.status}
+                  </Badge>
+                </button>
+
+                {isExpanded && (
+                  <div className="px-2.5 pb-2.5 space-y-2">
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
+                      <Badge variant="outline" className="text-[10px]">{project.contractType}</Badge>
+                      {project.budgetAmount && (
+                        <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatCurrency(project.budgetAmount)}</span>
+                      )}
+                      {project.hourlyRate && (
+                        <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />${project.hourlyRate}/hr</span>
+                      )}
+                      {project.monthlyBillingAmount && (
+                        <span className="flex items-center gap-1"><CalendarClock className="w-3 h-3" />{formatCurrency(project.monthlyBillingAmount)}/mo</span>
+                      )}
+                      {project.startDate && (
+                        <span className="flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />{formatDate(project.startDate)} – {project.endDate ? formatDate(project.endDate) : "Ongoing"}
+                        </span>
+                      )}
+                    </div>
+                    {project.description && (
+                      <p className="text-xs text-muted-foreground">{project.description}</p>
+                    )}
+
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <Button
+                        variant={isTaskOrderOpen ? "secondary" : "outline"}
+                        size="sm"
+                        className="h-6 px-2 text-xs"
+                        onClick={() => setShowTaskOrder(isTaskOrderOpen ? null : project.id)}
+                        data-testid={`button-task-order-tab-${project.id}`}
+                      >
+                        <ListTodo className="w-3 h-3 mr-1" />Task Order
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-6 px-2 text-xs"
+                        onClick={() => navigate(`/projects/${project.id}`)}
+                        data-testid={`button-view-project-${project.id}`}
+                      >
+                        <ChevronRight className="w-3 h-3 mr-1" />Details
+                      </Button>
+                    </div>
+
+                    {isTaskOrderOpen && <ProjectTaskOrder projectId={project.id} />}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Clients() {
   const [, navigate] = useLocation();
   const [createOpen, setCreateOpen] = useState(false);
@@ -567,6 +917,10 @@ export default function Clients() {
                 <CardContent className="space-y-3">
                   <div onClick={(e) => e.stopPropagation()}>
                     <ClientContacts clientId={client.id} />
+                  </div>
+
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <ClientProjects clientId={client.id} />
                   </div>
 
                   <div className="space-y-1.5">

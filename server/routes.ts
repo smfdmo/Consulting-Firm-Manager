@@ -239,9 +239,19 @@ export async function registerRoutes(
   });
 
   // Projects
-  app.get("/api/projects", async (_req, res) => {
+  app.get("/api/projects", async (req, res) => {
     const data = await storage.getProjects();
-    res.json(data);
+    const clientId = req.query.clientId ? Number(req.query.clientId) : null;
+    if (clientId) {
+      res.json(data.filter(p => p.clientId === clientId));
+    } else {
+      res.json(data);
+    }
+  });
+
+  app.get("/api/projects/client/:clientId", async (req, res) => {
+    const data = await storage.getProjects();
+    res.json(data.filter(p => p.clientId === Number(req.params.clientId)));
   });
 
   app.get("/api/projects/:id", async (req, res) => {

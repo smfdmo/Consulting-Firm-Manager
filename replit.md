@@ -50,7 +50,7 @@ client/src/
     dashboard.tsx             - Overview with KPIs
     today.tsx                 - Today panel: tasks due, overdue, approvals, staffing gaps, alerts
     client-portal.tsx         - Read-only client portal (no sidebar, token-based access)
-    clients.tsx               - CRM for SPS clients (clickable cards → detail page, Add/Edit with logo upload + primary contact)
+    clients.tsx               - CRM for SPS clients (cards with expandable project sections + task order tabs, Add/Edit with logo upload + primary contact)
     client-detail.tsx         - Client detail page: projects with inline tasks, contacts (add/edit/delete), Edit Client dialog, summary
     associates.tsx            - Independent contractors and owners (with company field and photo upload)
     projects.tsx              - Project management (clickable project names → detail page)
@@ -78,7 +78,7 @@ All prefixed with `/api/`:
 - `GET /clients/:id/contacts`, `POST /clients/:id/contacts`
 - `PATCH/DELETE /contacts/:id`
 - `GET/POST /associates`, `GET/PATCH/DELETE /associates/:id`
-- `GET/POST /projects`, `GET/PATCH/DELETE /projects/:id`
+- `GET/POST /projects`, `GET /projects/client/:clientId`, `GET/PATCH/DELETE /projects/:id`
 - `GET/POST /projects/:projectId/assignments`, `DELETE /project-assignments/:id`
 - `GET/POST /projects/:projectId/updates`, `DELETE /project-updates/:id`
 - `GET/POST /associate-invoices`, `PATCH/DELETE /associate-invoices/:id`
