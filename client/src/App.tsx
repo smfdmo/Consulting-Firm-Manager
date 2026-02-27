@@ -18,6 +18,7 @@ import Payments from "@/pages/payments";
 import Associates from "@/pages/associates";
 import AssociateInvoicesPage from "@/pages/associate-invoices";
 import ClientPortal from "@/pages/client-portal";
+import ProjectDetail from "@/pages/project-detail";
 
 function Router() {
   return (
@@ -26,6 +27,7 @@ function Router() {
       <Route path="/today" component={Today} />
       <Route path="/clients" component={Clients} />
       <Route path="/associates" component={Associates} />
+      <Route path="/projects/:id" component={ProjectDetail} />
       <Route path="/projects" component={Projects} />
       <Route path="/tasks" component={Tasks} />
       <Route path="/time" component={TimeTracking} />

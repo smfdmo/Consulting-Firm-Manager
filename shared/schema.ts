@@ -104,6 +104,14 @@ export const associateInvoices = pgTable("associate_invoices", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const projectUpdates = pgTable("project_updates", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  projectId: integer("project_id").notNull(),
+  content: text("content").notNull(),
+  author: text("author"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const tasks = pgTable("tasks", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   projectId: integer("project_id").notNull(),
@@ -189,6 +197,7 @@ export const insertAssociateSchema = createInsertSchema(associates).omit({ id: t
 export const insertProjectSchema = createInsertSchema(projects).omit({ id: true, createdAt: true });
 export const insertProjectAssignmentSchema = createInsertSchema(projectAssignments).omit({ id: true, createdAt: true });
 export const insertAssociateInvoiceSchema = createInsertSchema(associateInvoices).omit({ id: true, createdAt: true });
+export const insertProjectUpdateSchema = createInsertSchema(projectUpdates).omit({ id: true, createdAt: true });
 export const insertTaskSchema = createInsertSchema(tasks).omit({ id: true, createdAt: true });
 export const insertTimeEntrySchema = createInsertSchema(timeEntries).omit({ id: true, createdAt: true });
 export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true, createdAt: true });
@@ -210,6 +219,8 @@ export type InsertProjectAssignment = z.infer<typeof insertProjectAssignmentSche
 export type ProjectAssignment = typeof projectAssignments.$inferSelect;
 export type InsertAssociateInvoice = z.infer<typeof insertAssociateInvoiceSchema>;
 export type AssociateInvoice = typeof associateInvoices.$inferSelect;
+export type InsertProjectUpdate = z.infer<typeof insertProjectUpdateSchema>;
+export type ProjectUpdate = typeof projectUpdates.$inferSelect;
 export type InsertTask = z.infer<typeof insertTaskSchema>;
 export type Task = typeof tasks.$inferSelect;
 export type InsertTimeEntry = z.infer<typeof insertTimeEntrySchema>;

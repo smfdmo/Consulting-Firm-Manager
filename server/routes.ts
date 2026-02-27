@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import {
-  insertProjectSchema, insertProjectAssignmentSchema, insertAssociateInvoiceSchema,
+  insertProjectSchema, insertProjectAssignmentSchema, insertAssociateInvoiceSchema, insertProjectUpdateSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -142,6 +142,27 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  // Project Updates
+  app.get("/api/projects/:projectId/updates", async (req, res) => {
+    const data = await storage.getProjectUpdates(Number(req.params.projectId));
+    res.json(data);
+  });
+
+  app.post("/api/projects/:projectId/updates", async (req, res) => {
+    const parsed = insertProjectUpdateSchema.safeParse({
+      ...req.body,
+      projectId: Number(req.params.projectId),
+    });
+    if (!parsed.success) return res.status(400).json({ message: "Invalid data", errors: parsed.error.errors });
+    const update = await storage.createProjectUpdate(parsed.data);
+    res.status(201).json(update);
+  });
+
+  app.delete("/api/project-updates/:id", async (req, res) => {
+    await storage.deleteProjectUpdate(Number(req.params.id));
+    res.status(204).send();
+  });
+
   // Associate Invoices
   app.get("/api/associate-invoices", async (_req, res) => {
     const data = await storage.getAssociateInvoices();
@@ -206,7 +227,11 @@ export async function registerRoutes(
   });
 
   // Tasks
-  app.get("/api/tasks", async (_req, res) => {
+  app.get("/api/tasks", async (req, res) => {
+    if (req.query.projectId) {
+      const data = await storage.getTasksByProject(Number(req.query.projectId));
+      return res.json(data);
+    }
     const data = await storage.getTasks();
     res.json(data);
   });

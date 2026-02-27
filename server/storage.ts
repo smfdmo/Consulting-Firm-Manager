@@ -1,13 +1,14 @@
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import {
-  clients, contacts, associates, projects, projectAssignments, associateInvoices, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments,
+  clients, contacts, associates, projects, projectAssignments, associateInvoices, projectUpdates, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments,
   type InsertClient, type Client,
   type InsertContact, type Contact,
   type InsertAssociate, type Associate,
   type InsertProject, type Project,
   type InsertProjectAssignment, type ProjectAssignment,
   type InsertAssociateInvoice, type AssociateInvoice,
+  type InsertProjectUpdate, type ProjectUpdate,
   type InsertTask, type Task,
   type InsertTimeEntry, type TimeEntry,
   type InsertExpense, type Expense,
@@ -51,6 +52,10 @@ export interface IStorage {
   createAssociateInvoice(data: InsertAssociateInvoice): Promise<AssociateInvoice>;
   updateAssociateInvoice(id: number, data: Partial<InsertAssociateInvoice>): Promise<AssociateInvoice | undefined>;
   deleteAssociateInvoice(id: number): Promise<void>;
+
+  getProjectUpdates(projectId: number): Promise<ProjectUpdate[]>;
+  createProjectUpdate(data: InsertProjectUpdate): Promise<ProjectUpdate>;
+  deleteProjectUpdate(id: number): Promise<void>;
 
   getClientByPortalToken(token: string): Promise<Client | undefined>;
   getTodayPanel(): Promise<any>;
@@ -344,6 +349,19 @@ export class DatabaseStorage implements IStorage {
 
   async deletePayment(id: number): Promise<void> {
     await db.delete(payments).where(eq(payments.id, id));
+  }
+
+  async getProjectUpdates(projectId: number): Promise<ProjectUpdate[]> {
+    return db.select().from(projectUpdates).where(eq(projectUpdates.projectId, projectId)).orderBy(desc(projectUpdates.createdAt));
+  }
+
+  async createProjectUpdate(data: InsertProjectUpdate): Promise<ProjectUpdate> {
+    const [update] = await db.insert(projectUpdates).values(data).returning();
+    return update;
+  }
+
+  async deleteProjectUpdate(id: number): Promise<void> {
+    await db.delete(projectUpdates).where(eq(projectUpdates.id, id));
   }
 
   async getClientByPortalToken(token: string): Promise<Client | undefined> {

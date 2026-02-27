@@ -14,8 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, FolderKanban, Calendar, DollarSign, Users, UserPlus, X, CalendarClock } from "lucide-react";
+import { Plus, Search, FolderKanban, Calendar, DollarSign, Users, UserPlus, X, CalendarClock, ExternalLink } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate } from "@/lib/formatters";
+import { Link } from "wouter";
 import type { Project, Client, Associate, ProjectAssignment } from "@shared/schema";
 
 const projectFormSchema = z.object({
@@ -361,7 +362,7 @@ export default function Projects() {
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <h3 className="font-medium text-sm">{project.name}</h3>
+                      <Link href={`/projects/${project.id}`} className="font-medium text-sm hover:underline text-primary cursor-pointer" data-testid={`link-project-${project.id}`}>{project.name}</Link>
                       <Badge variant="secondary" className={getStatusColor(project.status || "pipeline")}>{project.status}</Badge>
                       <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
                     </div>
