@@ -15,7 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, Search, FolderKanban, Calendar, DollarSign, Users, UserPlus, X, CalendarClock, ListTodo, ChevronRight } from "lucide-react";
+import { Plus, Search, FolderKanban, Calendar, DollarSign, Users, UserPlus, X, CalendarClock, ListTodo, ChevronRight, Upload, Loader2 } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/lib/formatters";
 import { useLocation } from "wouter";
 import type { Project, Client, Associate, ProjectAssignment, Task } from "@shared/schema";
@@ -269,9 +269,38 @@ function ProjectAssignments({ projectId }: { projectId: number }) {
   );
 }
 
+function parseTasksFromFile(content: string, filename: string): string[] {
+  const ext = filename.toLowerCase().split(".").pop();
+
+  if (ext === "csv") {
+    const lines = content.split(/\r?\n/).filter(l => l.trim());
+    if (lines.length === 0) return [];
+    const header = lines[0].toLowerCase();
+    const hasHeader = header.includes("task") || header.includes("title") || header.includes("name") || header.includes("description");
+    const dataLines = hasHeader ? lines.slice(1) : lines;
+    return dataLines.map(line => {
+      const parts = line.split(",").map(p => p.trim().replace(/^["']|["']$/g, ""));
+      return parts[0];
+    }).filter(t => t.length > 0);
+  }
+
+  if (ext === "json") {
+    try {
+      const parsed = JSON.parse(content);
+      const arr = Array.isArray(parsed) ? parsed : parsed.tasks || parsed.items || [];
+      return arr.map((item: any) => typeof item === "string" ? item : item.title || item.name || item.task || "").filter((t: string) => t.length > 0);
+    } catch {
+      return [];
+    }
+  }
+
+  return content.split(/\r?\n/).map(l => l.replace(/^[-*•●◦▪▸▹►\d.)\]]+\s*/, "").trim()).filter(l => l.length > 0);
+}
+
 function ProjectTasksInline({ projectId }: { projectId: number }) {
   const [showForm, setShowForm] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
+  const [uploading, setUploading] = useState(false);
   const { toast } = useToast();
 
   const { data: tasks = [] } = useQuery<Task[]>({
@@ -315,15 +344,64 @@ function ProjectTasksInline({ projectId }: { projectId: number }) {
           <ListTodo className="w-3 h-3" />
           {openTasks.length} open{doneCount > 0 && `, ${doneCount} done`}
         </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 px-2 text-xs"
-          onClick={(e) => { e.stopPropagation(); setShowForm(!showForm); }}
-          data-testid={`button-add-task-${projectId}`}
-        >
-          <Plus className="w-3 h-3 mr-1" />Add Task
-        </Button>
+        <div className="flex items-center gap-1">
+          <input
+            type="file"
+            accept=".txt,.csv,.json,.md"
+            className="hidden"
+            id={`upload-tasks-${projectId}`}
+            data-testid={`input-upload-tasks-${projectId}`}
+            onChange={async (e) => {
+              e.stopPropagation();
+              const file = e.target.files?.[0];
+              if (!file) return;
+              setUploading(true);
+              try {
+                const content = await file.text();
+                const parsed = parseTasksFromFile(content, file.name);
+                if (parsed.length === 0) {
+                  toast({ title: "No tasks found", description: "Could not find any tasks in the uploaded file.", variant: "destructive" });
+                  setUploading(false);
+                  e.target.value = "";
+                  return;
+                }
+                const res = await apiRequest("POST", "/api/tasks/bulk", { projectId, tasks: parsed });
+                const result = await res.json();
+                queryClient.invalidateQueries({ queryKey: ["/api/tasks", projectId] });
+                queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+                queryClient.invalidateQueries({ queryKey: ["/api/today"] });
+                toast({ title: `${result.count} tasks imported`, description: `From ${file.name}` });
+              } catch {
+                toast({ title: "Upload failed", description: "Could not process the file.", variant: "destructive" });
+              }
+              setUploading(false);
+              e.target.value = "";
+            }}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-xs"
+            disabled={uploading}
+            onClick={(e) => {
+              e.stopPropagation();
+              document.getElementById(`upload-tasks-${projectId}`)?.click();
+            }}
+            data-testid={`button-upload-tasks-${projectId}`}
+          >
+            {uploading ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Upload className="w-3 h-3 mr-1" />}
+            Upload
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-xs"
+            onClick={(e) => { e.stopPropagation(); setShowForm(!showForm); }}
+            data-testid={`button-add-task-${projectId}`}
+          >
+            <Plus className="w-3 h-3 mr-1" />Add Task
+          </Button>
+        </div>
       </div>
 
       {showForm && (

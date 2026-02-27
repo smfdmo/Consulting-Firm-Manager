@@ -17,11 +17,34 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   ArrowLeft, Plus, Calendar, DollarSign, Users, UserPlus, X,
-  CalendarClock, FolderKanban, ListTodo, MessageSquare, Trash2, Clock,
+  CalendarClock, FolderKanban, ListTodo, MessageSquare, Trash2, Clock, Upload, Loader2,
 } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate, getPriorityColor, getEntityBadge } from "@/lib/formatters";
 import { Link, useRoute } from "wouter";
 import type { Project, Client, Task, Associate, ProjectAssignment, ProjectUpdate } from "@shared/schema";
+
+function parseTasksFromFile(content: string, filename: string): string[] {
+  const ext = filename.toLowerCase().split(".").pop();
+  if (ext === "csv") {
+    const lines = content.split(/\r?\n/).filter(l => l.trim());
+    if (lines.length === 0) return [];
+    const header = lines[0].toLowerCase();
+    const hasHeader = header.includes("task") || header.includes("title") || header.includes("name") || header.includes("description");
+    const dataLines = hasHeader ? lines.slice(1) : lines;
+    return dataLines.map(line => {
+      const parts = line.split(",").map(p => p.trim().replace(/^["']|["']$/g, ""));
+      return parts[0];
+    }).filter(t => t.length > 0);
+  }
+  if (ext === "json") {
+    try {
+      const parsed = JSON.parse(content);
+      const arr = Array.isArray(parsed) ? parsed : parsed.tasks || parsed.items || [];
+      return arr.map((item: any) => typeof item === "string" ? item : item.title || item.name || item.task || "").filter((t: string) => t.length > 0);
+    } catch { return []; }
+  }
+  return content.split(/\r?\n/).map(l => l.replace(/^[-*•●◦▪▸▹►\d.)\]]+\s*/, "").trim()).filter(l => l.length > 0);
+}
 
 const taskFormSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -212,6 +235,7 @@ export default function ProjectDetail() {
   const projectId = Number(params?.id);
   const [taskFormOpen, setTaskFormOpen] = useState(false);
   const [updateText, setUpdateText] = useState("");
+  const [uploading, setUploading] = useState(false);
   const { toast } = useToast();
 
   const { data: project, isLoading: projectLoading } = useQuery<Project>({
@@ -353,9 +377,53 @@ export default function ProjectDetail() {
                   Tasks
                   <Badge variant="secondary" className="ml-1">{todoTasks.length} open</Badge>
                 </CardTitle>
-                <Button variant="outline" size="sm" onClick={() => setTaskFormOpen(!taskFormOpen)} data-testid="button-toggle-task-form">
-                  <Plus className="w-3.5 h-3.5 mr-1" />{taskFormOpen ? "Cancel" : "Add Task"}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="file"
+                    accept=".txt,.csv,.json,.md"
+                    className="hidden"
+                    id="upload-tasks-detail"
+                    data-testid="input-upload-tasks-detail"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploading(true);
+                      try {
+                        const content = await file.text();
+                        const parsed = parseTasksFromFile(content, file.name);
+                        if (parsed.length === 0) {
+                          toast({ title: "No tasks found", description: "Could not find any tasks in the uploaded file.", variant: "destructive" });
+                          setUploading(false);
+                          e.target.value = "";
+                          return;
+                        }
+                        const res = await apiRequest("POST", "/api/tasks/bulk", { projectId, tasks: parsed });
+                        const result = await res.json();
+                        queryClient.invalidateQueries({ queryKey: ["/api/tasks", projectId] });
+                        queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+                        queryClient.invalidateQueries({ queryKey: ["/api/today"] });
+                        toast({ title: `${result.count} tasks imported`, description: `From ${file.name}` });
+                      } catch {
+                        toast({ title: "Upload failed", variant: "destructive" });
+                      }
+                      setUploading(false);
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={uploading}
+                    onClick={() => document.getElementById("upload-tasks-detail")?.click()}
+                    data-testid="button-upload-tasks-detail"
+                  >
+                    {uploading ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Upload className="w-3.5 h-3.5 mr-1" />}
+                    Upload Tasks
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setTaskFormOpen(!taskFormOpen)} data-testid="button-toggle-task-form">
+                    <Plus className="w-3.5 h-3.5 mr-1" />{taskFormOpen ? "Cancel" : "Add Task"}
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent className="pt-0 space-y-3">

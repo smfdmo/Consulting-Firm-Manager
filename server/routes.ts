@@ -246,6 +246,28 @@ export async function registerRoutes(
     res.status(201).json(task);
   });
 
+  app.post("/api/tasks/bulk", async (req, res) => {
+    const { projectId, tasks: taskList } = req.body;
+    if (!projectId || !Array.isArray(taskList) || taskList.length === 0) {
+      return res.status(400).json({ message: "projectId and tasks array required" });
+    }
+    const created = [];
+    for (const item of taskList) {
+      const title = typeof item === "string" ? item : item.title;
+      if (!title || !title.trim()) continue;
+      const task = await storage.createTask({
+        projectId,
+        title: title.trim(),
+        description: typeof item === "object" ? item.description || null : null,
+        priority: typeof item === "object" ? item.priority || "medium" : "medium",
+        assignedEntity: typeof item === "object" ? item.assignedEntity || "SPS" : "SPS",
+        dueDate: typeof item === "object" ? item.dueDate || null : null,
+      });
+      created.push(task);
+    }
+    res.status(201).json({ count: created.length, tasks: created });
+  });
+
   app.patch("/api/tasks/:id", async (req, res) => {
     const task = await storage.updateTask(Number(req.params.id), req.body);
     if (!task) return res.status(404).json({ message: "Task not found" });
