@@ -1,24 +1,18 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import express from "express";
 import multer from "multer";
 import path from "path";
 import { randomUUID } from "crypto";
 import { storage } from "./storage";
+import { db } from "./db";
+import { uploads } from "@shared/schema";
+import { eq } from "drizzle-orm";
 import {
   insertProjectSchema, insertProjectAssignmentSchema, insertAssociateInvoiceSchema, insertProjectUpdateSchema,
 } from "@shared/schema";
 
-const uploadStorage = multer.diskStorage({
-  destination: path.join(process.cwd(), "uploads"),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    cb(null, `${randomUUID()}${ext}`);
-  },
-});
-
 const upload = multer({
-  storage: uploadStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const allowed = /\.(jpg|jpeg|png|gif|webp|svg)$/i;
@@ -35,15 +29,29 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
 
-  app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
-
-  // File upload endpoint
-  app.post("/api/upload", upload.single("file"), (req, res) => {
+  app.post("/api/upload", upload.single("file"), async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ message: "No file uploaded" });
     }
-    const url = `/uploads/${req.file.filename}`;
+    const id = randomUUID();
+    const base64Data = req.file.buffer.toString("base64");
+    await db.insert(uploads).values({
+      id,
+      filename: req.file.originalname,
+      mimeType: req.file.mimetype,
+      data: base64Data,
+    });
+    const url = `/api/uploads/${id}`;
     res.json({ url });
+  });
+
+  app.get("/api/uploads/:id", async (req, res) => {
+    const [file] = await db.select().from(uploads).where(eq(uploads.id, req.params.id));
+    if (!file) return res.status(404).json({ message: "Not found" });
+    const buffer = Buffer.from(file.data, "base64");
+    res.set("Content-Type", file.mimeType);
+    res.set("Cache-Control", "public, max-age=31536000");
+    res.send(buffer);
   });
 
   // Dashboard
