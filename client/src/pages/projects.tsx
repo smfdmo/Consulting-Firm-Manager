@@ -14,10 +14,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, FolderKanban, Calendar, DollarSign, Users, UserPlus, X, CalendarClock, ExternalLink, Eye } from "lucide-react";
-import { getStatusColor, formatCurrency, formatDate } from "@/lib/formatters";
-import { Link, useLocation } from "wouter";
-import type { Project, Client, Associate, ProjectAssignment } from "@shared/schema";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Plus, Search, FolderKanban, Calendar, DollarSign, Users, UserPlus, X, CalendarClock, ListTodo, ChevronRight } from "lucide-react";
+import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/lib/formatters";
+import { useLocation } from "wouter";
+import type { Project, Client, Associate, ProjectAssignment, Task } from "@shared/schema";
 
 const projectFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -268,7 +269,116 @@ function ProjectAssignments({ projectId }: { projectId: number }) {
   );
 }
 
+function ProjectTasksInline({ projectId }: { projectId: number }) {
+  const [showForm, setShowForm] = useState(false);
+  const [taskTitle, setTaskTitle] = useState("");
+  const { toast } = useToast();
+
+  const { data: tasks = [] } = useQuery<Task[]>({
+    queryKey: ["/api/tasks", projectId],
+    queryFn: async () => {
+      const res = await fetch(`/api/tasks?projectId=${projectId}`);
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (title: string) => apiRequest("POST", "/api/tasks", { title, projectId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/today"] });
+      setTaskTitle("");
+      setShowForm(false);
+      toast({ title: "Task created" });
+    },
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: string }) =>
+      apiRequest("PATCH", `/api/tasks/${id}`, { status }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/today"] });
+    },
+  });
+
+  const openTasks = tasks.filter(t => t.status !== "done");
+  const doneCount = tasks.filter(t => t.status === "done").length;
+
+  return (
+    <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          <ListTodo className="w-3 h-3" />
+          {openTasks.length} open{doneCount > 0 && `, ${doneCount} done`}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-6 px-2 text-xs"
+          onClick={(e) => { e.stopPropagation(); setShowForm(!showForm); }}
+          data-testid={`button-add-task-${projectId}`}
+        >
+          <Plus className="w-3 h-3 mr-1" />Add Task
+        </Button>
+      </div>
+
+      {showForm && (
+        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+          <Input
+            placeholder="Task title..."
+            value={taskTitle}
+            onChange={(e) => setTaskTitle(e.target.value)}
+            className="h-7 text-xs"
+            data-testid={`input-quick-task-${projectId}`}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && taskTitle.trim()) createMutation.mutate(taskTitle.trim());
+              if (e.key === "Escape") setShowForm(false);
+            }}
+            autoFocus
+          />
+          <Button
+            size="sm"
+            className="h-7 text-xs px-2"
+            disabled={!taskTitle.trim() || createMutation.isPending}
+            onClick={(e) => { e.stopPropagation(); createMutation.mutate(taskTitle.trim()); }}
+            data-testid={`button-save-quick-task-${projectId}`}
+          >
+            Add
+          </Button>
+        </div>
+      )}
+
+      {openTasks.length > 0 && (
+        <div className="space-y-0.5">
+          {openTasks.slice(0, 5).map(task => (
+            <div key={task.id} className="flex items-center gap-2 py-0.5" onClick={(e) => e.stopPropagation()}>
+              <Checkbox
+                checked={false}
+                className="h-3.5 w-3.5"
+                onCheckedChange={() => toggleMutation.mutate({ id: task.id, status: "done" })}
+                data-testid={`checkbox-task-inline-${task.id}`}
+              />
+              <span className="text-xs truncate flex-1">{task.title}</span>
+              {task.priority && task.priority !== "medium" && (
+                <Badge variant="secondary" className={`text-[10px] px-1 py-0 ${getPriorityColor(task.priority)}`}>{task.priority}</Badge>
+              )}
+            </div>
+          ))}
+          {openTasks.length > 5 && (
+            <p className="text-[10px] text-muted-foreground pl-5">+{openTasks.length - 5} more</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Projects() {
+  const [, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const [editProject, setEditProject] = useState<Project | null>(null);
   const [search, setSearch] = useState("");
@@ -357,14 +467,20 @@ export default function Projects() {
       ) : (
         <div className="space-y-3">
           {filtered.map((project) => (
-            <Card key={project.id} className="hover-elevate" data-testid={`card-project-${project.id}`}>
+            <Card
+              key={project.id}
+              className="hover-elevate cursor-pointer transition-colors hover:border-primary/30"
+              data-testid={`card-project-${project.id}`}
+              onClick={() => navigate(`/projects/${project.id}`)}
+            >
               <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <Link href={`/projects/${project.id}`} className="font-medium text-sm hover:underline text-primary cursor-pointer" data-testid={`link-project-${project.id}`}>{project.name}</Link>
+                      <h3 className="font-medium text-sm text-primary" data-testid={`link-project-${project.id}`}>{project.name}</h3>
                       <Badge variant="secondary" className={getStatusColor(project.status || "pipeline")}>{project.status}</Badge>
                       <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />
                     </div>
                     <p className="text-sm text-muted-foreground">{clientMap[project.clientId] || "Unknown Client"}</p>
                     {project.description && <p className="text-sm text-muted-foreground line-clamp-1">{project.description}</p>}
@@ -392,13 +508,9 @@ export default function Projects() {
                       </div>
                     )}
                     <ProjectAssignments projectId={project.id} />
+                    <ProjectTasksInline projectId={project.id} />
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Link href={`/projects/${project.id}`}>
-                      <Button variant="default" size="sm" data-testid={`button-view-project-${project.id}`}>
-                        <Eye className="w-3.5 h-3.5 mr-1" />View
-                      </Button>
-                    </Link>
+                  <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <Dialog open={editProject?.id === project.id} onOpenChange={(open) => !open && setEditProject(null)}>
                       <DialogTrigger asChild>
                         <Button variant="outline" size="sm" onClick={() => setEditProject(project)} data-testid={`button-edit-project-${project.id}`}>
