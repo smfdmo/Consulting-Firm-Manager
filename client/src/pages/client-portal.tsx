@@ -3,7 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Shield, FolderKanban, FileText, CreditCard, Users, DollarSign, AlertCircle } from "lucide-react";
+import { FolderKanban, FileText, CreditCard, Users, DollarSign, AlertCircle } from "lucide-react";
+import spsLogo from "@assets/fulllogo_transparent_nobuffer_copy_1772211201266.png";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/formatters";
 import { useRoute } from "wouter";
 
@@ -56,9 +57,8 @@ export default function ClientPortal() {
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-md bg-primary flex items-center justify-center">
-            <Shield className="w-5 h-5 text-primary-foreground" />
-          </div>
+          <img src={spsLogo} alt="SPS" className="h-9 object-contain" data-testid="img-portal-logo" />
+          <div className="h-8 w-px bg-border" />
           <div>
             <h1 className="text-lg font-semibold" data-testid="text-portal-client-name">{client.name}</h1>
             <p className="text-xs text-muted-foreground">Client Portal · Strategic Public Safety Solutions</p>

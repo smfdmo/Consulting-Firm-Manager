@@ -16,6 +16,7 @@ import {
   Briefcase, Timer, CheckCircle2
 } from "lucide-react";
 import type { Associate, Project, Client, ProjectAssignment, AssociateInvoice, TimeEntry } from "@shared/schema";
+import spsLogo from "@assets/fulllogo_transparent_nobuffer_copy_1772211201266.png";
 
 export default function AssociatePortal({ user, onExitViewAs }: { user: any; onExitViewAs?: () => void }) {
   const [activeTab, setActiveTab] = useState<"time" | "projects" | "invoices">("time");
@@ -99,9 +100,8 @@ export default function AssociatePortal({ user, onExitViewAs }: { user: any; onE
       <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center text-primary-foreground font-bold text-lg">
-              {associate.name.charAt(0)}
-            </div>
+            <img src={spsLogo} alt="SPS" className="h-9 object-contain" data-testid="img-portal-logo" />
+            <div className="h-8 w-px bg-border" />
             <div>
               <h1 className="font-semibold text-lg" data-testid="text-portal-name">{associate.name}</h1>
               <p className="text-sm text-muted-foreground">{associate.role} · {associate.entity}</p>

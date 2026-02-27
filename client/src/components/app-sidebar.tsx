@@ -11,7 +11,6 @@ import {
   FileText,
   CreditCard,
   Building2,
-  Shield,
   FileInput,
   CalendarCheck,
   Moon,
@@ -25,6 +24,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useViewAs } from "@/App";
 import type { Associate } from "@shared/schema";
+import spsLogo from "@assets/fulllogo_transparent_nobuffer_copy_1772211201266.png";
 import {
   Sidebar,
   SidebarContent,
@@ -156,13 +156,7 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-9 h-9 rounded-md bg-primary">
-            <Shield className="w-5 h-5 text-primary-foreground" />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-semibold tracking-tight" data-testid="text-app-title">CFM</span>
-            <span className="text-xs text-muted-foreground">Consulting Firm Manager</span>
-          </div>
+          <img src={spsLogo} alt="SPS" className="h-10 object-contain" data-testid="img-sidebar-logo" />
         </div>
       </SidebarHeader>
 
