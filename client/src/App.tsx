@@ -1,3 +1,4 @@
+import { useState, createContext, useContext } from "react";
 import { Switch, Route, useRoute } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
@@ -23,6 +24,20 @@ import ClientDetail from "@/pages/client-detail";
 import Login from "@/pages/login";
 import AssociatePortal from "@/pages/associate-portal";
 import { Skeleton } from "@/components/ui/skeleton";
+
+type ViewAsContextType = {
+  viewAsAssociateId: number | null;
+  setViewAsAssociateId: (id: number | null) => void;
+};
+
+export const ViewAsContext = createContext<ViewAsContextType>({
+  viewAsAssociateId: null,
+  setViewAsAssociateId: () => {},
+});
+
+export function useViewAs() {
+  return useContext(ViewAsContext);
+}
 
 function AdminRouter() {
   return (
@@ -69,10 +84,26 @@ function AdminLayout() {
 }
 
 function AuthenticatedApp({ user }: { user: any }) {
+  const [viewAsAssociateId, setViewAsAssociateId] = useState<number | null>(null);
+
   if (user.role === "associate") {
     return <AssociatePortal user={user} />;
   }
-  return <AdminLayout />;
+
+  if (viewAsAssociateId !== null) {
+    const fakeUser = { ...user, associateId: viewAsAssociateId, role: "associate" };
+    return (
+      <ViewAsContext.Provider value={{ viewAsAssociateId, setViewAsAssociateId }}>
+        <AssociatePortal user={fakeUser} onExitViewAs={() => setViewAsAssociateId(null)} />
+      </ViewAsContext.Provider>
+    );
+  }
+
+  return (
+    <ViewAsContext.Provider value={{ viewAsAssociateId, setViewAsAssociateId }}>
+      <AdminLayout />
+    </ViewAsContext.Provider>
+  );
 }
 
 function AppContent() {

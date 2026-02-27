@@ -17,9 +17,14 @@ import {
   Moon,
   Sun,
   LogOut,
+  Eye,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useQuery } from "@tanstack/react-query";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useViewAs } from "@/App";
+import type { Associate } from "@shared/schema";
 import {
   Sidebar,
   SidebarContent,
@@ -114,6 +119,35 @@ const billingItems = [
   { title: "Payments", url: "/payments", icon: CreditCard },
 ];
 
+function ViewAsSelector() {
+  const { setViewAsAssociateId } = useViewAs();
+  const { data: associates = [] } = useQuery<Associate[]>({
+    queryKey: ["/api/associates"],
+  });
+
+  return (
+    <div className="space-y-1">
+      <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <Eye className="w-3 h-3" />View As
+      </label>
+      <Select
+        onValueChange={(val) => setViewAsAssociateId(Number(val))}
+      >
+        <SelectTrigger className="h-8 text-xs" data-testid="select-view-as">
+          <SelectValue placeholder="Select associate..." />
+        </SelectTrigger>
+        <SelectContent>
+          {associates.map((a) => (
+            <SelectItem key={a.id} value={String(a.id)} data-testid={`view-as-${a.id}`}>
+              {a.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 export function AppSidebar() {
   const [location] = useLocation();
   const { isDark, toggle } = useDarkMode();
@@ -198,6 +232,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-4 space-y-3">
+        <ViewAsSelector />
         <Button
           variant="ghost"
           size="sm"

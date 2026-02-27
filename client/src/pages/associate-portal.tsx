@@ -9,12 +9,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/formatters";
-import { Clock, FolderKanban, Receipt, LogOut, Plus, Trash2, User } from "lucide-react";
+import { Clock, FolderKanban, Receipt, LogOut, Plus, Trash2, User, ArrowLeft, Eye } from "lucide-react";
 import type { Associate, Project, ProjectAssignment, AssociateInvoice, TimeEntry } from "@shared/schema";
 
-export default function AssociatePortal({ user }: { user: any }) {
+export default function AssociatePortal({ user, onExitViewAs }: { user: any; onExitViewAs?: () => void }) {
   const [activeTab, setActiveTab] = useState<"time" | "projects" | "invoices">("time");
   const { toast } = useToast();
+  const isViewingAs = !!onExitViewAs;
 
   const { data: associate } = useQuery<Associate>({
     queryKey: ["/api/associates", user.associateId],
@@ -30,6 +31,17 @@ export default function AssociatePortal({ user }: { user: any }) {
 
   return (
     <div className="min-h-screen bg-background">
+      {isViewingAs && (
+        <div className="bg-amber-500/10 border-b border-amber-500/30 px-6 py-2 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+            <Eye className="w-4 h-4" />
+            <span>Viewing as <strong>{associate.name}</strong></span>
+          </div>
+          <Button variant="outline" size="sm" onClick={onExitViewAs} className="h-7 text-xs" data-testid="button-exit-view-as">
+            <ArrowLeft className="w-3.5 h-3.5 mr-1" />Back to Admin
+          </Button>
+        </div>
+      )}
       <header className="border-b px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
@@ -40,9 +52,11 @@ export default function AssociatePortal({ user }: { user: any }) {
             <p className="text-xs text-muted-foreground">{associate.role} - {associate.entity}</p>
           </div>
         </div>
-        <Button variant="ghost" size="sm" onClick={handleLogout} data-testid="button-logout">
-          <LogOut className="w-4 h-4 mr-1" />Sign Out
-        </Button>
+        {!isViewingAs && (
+          <Button variant="ghost" size="sm" onClick={handleLogout} data-testid="button-logout">
+            <LogOut className="w-4 h-4 mr-1" />Sign Out
+          </Button>
+        )}
       </header>
 
       <div className="max-w-4xl mx-auto p-6 space-y-6">
