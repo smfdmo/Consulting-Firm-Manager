@@ -165,6 +165,7 @@ export default function AssociateInvoicesPage() {
 
   const { data: invoicesList = [], isLoading } = useQuery<AssociateInvoice[]>({
     queryKey: ["/api/associate-invoices"],
+    staleTime: 0,
   });
 
   const { data: associates = [] } = useQuery<Associate[]>({ queryKey: ["/api/associates"] });

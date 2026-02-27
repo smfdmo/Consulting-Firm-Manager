@@ -90,6 +90,8 @@ function AuthenticatedApp({ user }: { user: any }) {
     if (id !== null) {
       queryClient.invalidateQueries({ queryKey: ["/api/associates", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+    } else {
+      queryClient.invalidateQueries({ queryKey: ["/api/associate-invoices"] });
     }
     setViewAsAssociateId(id);
   }
