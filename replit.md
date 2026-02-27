@@ -21,7 +21,9 @@ A full-stack web application for managing a consulting operation with two entiti
 - `clients` - SPS external clients with contact info, billing terms, logos
 - `contacts` - Multiple contacts per client with name, title, email, phone, isPrimary flag
 - `associates` - Independent contractors and company owners with role, entity, contact info, photo
-- `projects` - Projects under clients with status, contract type, budgets
+- `projects` - Projects under clients with status, contract type, budgets, monthlyBillingAmount
+- `project_assignments` - Associates assigned to projects with optional hourly rate
+- `associate_invoices` - Invoices submitted by associates (pending/approved/paid)
 - `tasks` - Task items with due dates, priority, entity assignment
 - `time_entries` - Time tracking with billable flag, rate, performed_by_entity
 - `expenses` - Project expenses with reimbursable flag, paid_by_entity
@@ -51,6 +53,7 @@ client/src/
     time-tracking.tsx         - Time entry logging
     expenses.tsx              - Expense tracking
     invoices.tsx              - Invoice creation (external + internal)
+    associate-invoices.tsx    - Track invoices from associates/contractors
     payments.tsx              - Payment recording
 
 server/
@@ -70,6 +73,9 @@ All prefixed with `/api/`:
 - `PATCH/DELETE /contacts/:id`
 - `GET/POST /associates`, `GET/PATCH/DELETE /associates/:id`
 - `GET/POST /projects`, `GET/PATCH/DELETE /projects/:id`
+- `GET/POST /projects/:projectId/assignments`, `DELETE /project-assignments/:id`
+- `GET/POST /associate-invoices`, `PATCH/DELETE /associate-invoices/:id`
+- `GET /associates/:associateId/invoices`
 - `GET/POST /tasks`, `PATCH/DELETE /tasks/:id`
 - `GET/POST /time-entries`, `PATCH/DELETE /time-entries/:id`
 - `GET/POST /expenses`, `PATCH/DELETE /expenses/:id`

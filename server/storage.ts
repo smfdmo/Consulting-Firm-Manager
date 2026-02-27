@@ -1,11 +1,13 @@
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import {
-  clients, contacts, associates, projects, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments,
+  clients, contacts, associates, projects, projectAssignments, associateInvoices, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments,
   type InsertClient, type Client,
   type InsertContact, type Contact,
   type InsertAssociate, type Associate,
   type InsertProject, type Project,
+  type InsertProjectAssignment, type ProjectAssignment,
+  type InsertAssociateInvoice, type AssociateInvoice,
   type InsertTask, type Task,
   type InsertTimeEntry, type TimeEntry,
   type InsertExpense, type Expense,
@@ -38,6 +40,17 @@ export interface IStorage {
   createProject(data: InsertProject): Promise<Project>;
   updateProject(id: number, data: Partial<InsertProject>): Promise<Project | undefined>;
   deleteProject(id: number): Promise<void>;
+
+  getProjectAssignments(projectId: number): Promise<ProjectAssignment[]>;
+  getAssignmentsByAssociate(associateId: number): Promise<ProjectAssignment[]>;
+  createProjectAssignment(data: InsertProjectAssignment): Promise<ProjectAssignment>;
+  deleteProjectAssignment(id: number): Promise<void>;
+
+  getAssociateInvoices(): Promise<AssociateInvoice[]>;
+  getAssociateInvoicesByAssociate(associateId: number): Promise<AssociateInvoice[]>;
+  createAssociateInvoice(data: InsertAssociateInvoice): Promise<AssociateInvoice>;
+  updateAssociateInvoice(id: number, data: Partial<InsertAssociateInvoice>): Promise<AssociateInvoice | undefined>;
+  deleteAssociateInvoice(id: number): Promise<void>;
 
   getTasks(): Promise<Task[]>;
   getTasksByProject(projectId: number): Promise<Task[]>;
@@ -165,7 +178,47 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteProject(id: number): Promise<void> {
+    await db.delete(projectAssignments).where(eq(projectAssignments.projectId, id));
     await db.delete(projects).where(eq(projects.id, id));
+  }
+
+  async getProjectAssignments(projectId: number): Promise<ProjectAssignment[]> {
+    return db.select().from(projectAssignments).where(eq(projectAssignments.projectId, projectId));
+  }
+
+  async getAssignmentsByAssociate(associateId: number): Promise<ProjectAssignment[]> {
+    return db.select().from(projectAssignments).where(eq(projectAssignments.associateId, associateId));
+  }
+
+  async createProjectAssignment(data: InsertProjectAssignment): Promise<ProjectAssignment> {
+    const [assignment] = await db.insert(projectAssignments).values(data).returning();
+    return assignment;
+  }
+
+  async deleteProjectAssignment(id: number): Promise<void> {
+    await db.delete(projectAssignments).where(eq(projectAssignments.id, id));
+  }
+
+  async getAssociateInvoices(): Promise<AssociateInvoice[]> {
+    return db.select().from(associateInvoices).orderBy(desc(associateInvoices.date));
+  }
+
+  async getAssociateInvoicesByAssociate(associateId: number): Promise<AssociateInvoice[]> {
+    return db.select().from(associateInvoices).where(eq(associateInvoices.associateId, associateId)).orderBy(desc(associateInvoices.date));
+  }
+
+  async createAssociateInvoice(data: InsertAssociateInvoice): Promise<AssociateInvoice> {
+    const [inv] = await db.insert(associateInvoices).values(data).returning();
+    return inv;
+  }
+
+  async updateAssociateInvoice(id: number, data: Partial<InsertAssociateInvoice>): Promise<AssociateInvoice | undefined> {
+    const [inv] = await db.update(associateInvoices).set(data).where(eq(associateInvoices.id, id)).returning();
+    return inv;
+  }
+
+  async deleteAssociateInvoice(id: number): Promise<void> {
+    await db.delete(associateInvoices).where(eq(associateInvoices.id, id));
   }
 
   async getTasks(): Promise<Task[]> {

@@ -15,6 +15,7 @@ import Expenses from "@/pages/expenses";
 import Invoices from "@/pages/invoices";
 import Payments from "@/pages/payments";
 import Associates from "@/pages/associates";
+import AssociateInvoicesPage from "@/pages/associate-invoices";
 
 function Router() {
   return (
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/time" component={TimeTracking} />
       <Route path="/expenses" component={Expenses} />
       <Route path="/invoices" component={Invoices} />
+      <Route path="/associate-invoices" component={AssociateInvoicesPage} />
       <Route path="/payments" component={Payments} />
       <Route component={NotFound} />
     </Switch>

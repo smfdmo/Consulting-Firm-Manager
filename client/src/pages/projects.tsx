@@ -14,9 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, FolderKanban, Calendar, DollarSign } from "lucide-react";
+import { Plus, Search, FolderKanban, Calendar, DollarSign, Users, UserPlus, X, CalendarClock } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate } from "@/lib/formatters";
-import type { Project, Client } from "@shared/schema";
+import type { Project, Client, Associate, ProjectAssignment } from "@shared/schema";
 
 const projectFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -26,6 +26,7 @@ const projectFormSchema = z.object({
   contractType: z.string().default("hourly"),
   budgetAmount: z.string().optional().default(""),
   hourlyRate: z.string().optional().default(""),
+  monthlyBillingAmount: z.string().optional().default(""),
   startDate: z.string().optional().default(""),
   endDate: z.string().optional().default(""),
   tags: z.string().optional().default(""),
@@ -33,23 +34,32 @@ const projectFormSchema = z.object({
 
 type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
-function ProjectForm({ clients, onSuccess }: { clients: Client[]; onSuccess: () => void }) {
+function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; project?: Project | null; onSuccess: () => void }) {
   const { toast } = useToast();
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: {
-      name: "", clientId: "", description: "", status: "pipeline", contractType: "hourly",
-      budgetAmount: "", hourlyRate: "", startDate: "", endDate: "", tags: "",
+      name: project?.name || "",
+      clientId: project ? String(project.clientId) : "",
+      description: project?.description || "",
+      status: project?.status || "pipeline",
+      contractType: project?.contractType || "hourly",
+      budgetAmount: project?.budgetAmount || "",
+      hourlyRate: project?.hourlyRate || "",
+      monthlyBillingAmount: project?.monthlyBillingAmount || "",
+      startDate: project?.startDate || "",
+      endDate: project?.endDate || "",
+      tags: project?.tags || "",
     },
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/projects", data),
+    mutationFn: (data: any) => apiRequest(project ? "PATCH" : "POST", project ? `/api/projects/${project.id}` : "/api/projects", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard"] });
       onSuccess();
-      toast({ title: "Project created" });
+      toast({ title: project ? "Project updated" : "Project created" });
     },
   });
 
@@ -59,6 +69,7 @@ function ProjectForm({ clients, onSuccess }: { clients: Client[]; onSuccess: () 
       clientId: parseInt(values.clientId),
       budgetAmount: values.budgetAmount || null,
       hourlyRate: values.hourlyRate || null,
+      monthlyBillingAmount: values.monthlyBillingAmount || null,
       startDate: values.startDate || null,
       endDate: values.endDate || null,
     });
@@ -107,18 +118,22 @@ function ProjectForm({ clients, onSuccess }: { clients: Client[]; onSuccess: () 
                   <SelectItem value="hourly">Hourly</SelectItem>
                   <SelectItem value="flat">Flat Fee</SelectItem>
                   <SelectItem value="retainer">Retainer</SelectItem>
+                  <SelectItem value="monthly">Monthly</SelectItem>
                   <SelectItem value="nte">Not to Exceed</SelectItem>
                 </SelectContent>
               </Select>
             </FormItem>
           )} />
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-3 gap-4">
           <FormField control={form.control} name="budgetAmount" render={({ field }) => (
             <FormItem><FormLabel>Budget</FormLabel><FormControl><Input type="number" step="0.01" {...field} data-testid="input-budget" /></FormControl></FormItem>
           )} />
           <FormField control={form.control} name="hourlyRate" render={({ field }) => (
             <FormItem><FormLabel>Hourly Rate</FormLabel><FormControl><Input type="number" step="0.01" {...field} data-testid="input-rate" /></FormControl></FormItem>
+          )} />
+          <FormField control={form.control} name="monthlyBillingAmount" render={({ field }) => (
+            <FormItem><FormLabel>Monthly Billing</FormLabel><FormControl><Input type="number" step="0.01" {...field} placeholder="$/month" data-testid="input-monthly-billing" /></FormControl></FormItem>
           )} />
         </div>
         <div className="grid grid-cols-2 gap-4">
@@ -133,15 +148,128 @@ function ProjectForm({ clients, onSuccess }: { clients: Client[]; onSuccess: () 
           <FormItem><FormLabel>Tags</FormLabel><FormControl><Input {...field} placeholder="comma-separated" data-testid="input-tags" /></FormControl></FormItem>
         )} />
         <div className="flex justify-end pt-2">
-          <Button type="submit" disabled={createMutation.isPending} data-testid="button-save-project">Create Project</Button>
+          <Button type="submit" disabled={createMutation.isPending} data-testid="button-save-project">
+            {project ? "Update" : "Create"} Project
+          </Button>
         </div>
       </form>
     </Form>
   );
 }
 
+function ProjectAssignments({ projectId }: { projectId: number }) {
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [selectedAssociateId, setSelectedAssociateId] = useState("");
+  const [assignRate, setAssignRate] = useState("");
+  const { toast } = useToast();
+
+  const { data: assignments = [] } = useQuery<ProjectAssignment[]>({
+    queryKey: ["/api/projects", projectId, "assignments"],
+    queryFn: async () => {
+      const res = await fetch(`/api/projects/${projectId}/assignments`);
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+  });
+
+  const { data: allAssociates = [] } = useQuery<Associate[]>({
+    queryKey: ["/api/associates"],
+  });
+
+  const assignedIds = new Set(assignments.map(a => a.associateId));
+  const available = allAssociates.filter(a => !assignedIds.has(a.id) && a.status === "active");
+
+  const createMutation = useMutation({
+    mutationFn: () => apiRequest("POST", `/api/projects/${projectId}/assignments`, {
+      associateId: parseInt(selectedAssociateId),
+      hourlyRate: assignRate || null,
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "assignments"] });
+      setAssignOpen(false);
+      setSelectedAssociateId("");
+      setAssignRate("");
+      toast({ title: "Associate assigned" });
+    },
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/project-assignments/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "assignments"] });
+      toast({ title: "Associate removed from project" });
+    },
+  });
+
+  const associateMap = Object.fromEntries(allAssociates.map(a => [a.id, a]));
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          <Users className="w-3 h-3" />
+          {assignments.length} assigned
+        </span>
+        <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
+          <DialogTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" data-testid={`button-assign-${projectId}`}>
+              <UserPlus className="w-3 h-3 mr-1" />Assign
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-sm">
+            <DialogHeader><DialogTitle>Assign Associate</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <Select value={selectedAssociateId} onValueChange={setSelectedAssociateId}>
+                <SelectTrigger data-testid="select-assign-associate"><SelectValue placeholder="Select associate" /></SelectTrigger>
+                <SelectContent>
+                  {available.map(a => (
+                    <SelectItem key={a.id} value={String(a.id)}>{a.name} ({a.role})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="Hourly rate (optional)"
+                value={assignRate}
+                onChange={e => setAssignRate(e.target.value)}
+                data-testid="input-assign-rate"
+              />
+              <Button
+                className="w-full"
+                disabled={!selectedAssociateId || createMutation.isPending}
+                onClick={() => createMutation.mutate()}
+                data-testid="button-confirm-assign"
+              >
+                Assign
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+      {assignments.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {assignments.map(a => {
+            const assoc = associateMap[a.associateId];
+            return (
+              <Badge key={a.id} variant="secondary" className="text-xs gap-1 pr-1" data-testid={`badge-assignment-${a.id}`}>
+                {assoc?.name || `#${a.associateId}`}
+                {a.hourlyRate && <span className="opacity-60">${a.hourlyRate}/hr</span>}
+                <button onClick={() => removeMutation.mutate(a.id)} className="ml-0.5 hover:bg-muted rounded-sm p-0.5">
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              </Badge>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Projects() {
   const [open, setOpen] = useState(false);
+  const [editProject, setEditProject] = useState<Project | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const { toast } = useToast();
@@ -195,7 +323,7 @@ export default function Projects() {
           <DialogTrigger asChild>
             <Button data-testid="button-add-project"><Plus className="w-4 h-4 mr-2" />New Project</Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>New Project</DialogTitle></DialogHeader>
             <ProjectForm clients={clients} onSuccess={() => setOpen(false)} />
           </DialogContent>
@@ -231,17 +359,25 @@ export default function Projects() {
             <Card key={project.id} className="hover-elevate" data-testid={`card-project-${project.id}`}>
               <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0 space-y-2">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       <h3 className="font-medium text-sm">{project.name}</h3>
                       <Badge variant="secondary" className={getStatusColor(project.status || "pipeline")}>{project.status}</Badge>
                       <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
                     </div>
-                    <p className="text-sm text-muted-foreground mb-2">{clientMap[project.clientId] || "Unknown Client"}</p>
+                    <p className="text-sm text-muted-foreground">{clientMap[project.clientId] || "Unknown Client"}</p>
                     {project.description && <p className="text-sm text-muted-foreground line-clamp-1">{project.description}</p>}
-                    <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground flex-wrap">
+                    <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
                       {project.budgetAmount && (
                         <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatCurrency(project.budgetAmount)} budget</span>
+                      )}
+                      {project.monthlyBillingAmount && (
+                        <span className="flex items-center gap-1">
+                          <CalendarClock className="w-3 h-3" />{formatCurrency(project.monthlyBillingAmount)}/mo
+                        </span>
+                      )}
+                      {project.hourlyRate && (
+                        <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />${project.hourlyRate}/hr</span>
                       )}
                       {project.startDate && (
                         <span className="flex items-center gap-1">
@@ -250,12 +386,24 @@ export default function Projects() {
                       )}
                     </div>
                     {project.tags && (
-                      <div className="flex items-center gap-1 mt-2 flex-wrap">
+                      <div className="flex items-center gap-1 flex-wrap">
                         {project.tags.split(",").map((tag) => <Badge key={tag} variant="secondary" className="text-xs">{tag.trim()}</Badge>)}
                       </div>
                     )}
+                    <ProjectAssignments projectId={project.id} />
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Dialog open={editProject?.id === project.id} onOpenChange={(open) => !open && setEditProject(null)}>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" size="sm" onClick={() => setEditProject(project)} data-testid={`button-edit-project-${project.id}`}>
+                          Edit
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+                        <DialogHeader><DialogTitle>Edit Project</DialogTitle></DialogHeader>
+                        {editProject && <ProjectForm clients={clients} project={editProject} onSuccess={() => setEditProject(null)} />}
+                      </DialogContent>
+                    </Dialog>
                     <Select value={project.status || "pipeline"} onValueChange={(val) => updateMutation.mutate({ id: project.id, data: { status: val } })}>
                       <SelectTrigger className="w-28" data-testid={`select-project-status-${project.id}`}><SelectValue /></SelectTrigger>
                       <SelectContent>

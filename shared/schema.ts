@@ -72,9 +72,33 @@ export const projects = pgTable("projects", {
   contractType: text("contract_type").default("hourly"),
   budgetAmount: decimal("budget_amount", { precision: 12, scale: 2 }),
   hourlyRate: decimal("hourly_rate", { precision: 8, scale: 2 }),
+  monthlyBillingAmount: decimal("monthly_billing_amount", { precision: 12, scale: 2 }),
   startDate: date("start_date"),
   endDate: date("end_date"),
   tags: text("tags"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const projectAssignments = pgTable("project_assignments", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  projectId: integer("project_id").notNull(),
+  associateId: integer("associate_id").notNull(),
+  role: text("role"),
+  hourlyRate: decimal("hourly_rate", { precision: 8, scale: 2 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const associateInvoices = pgTable("associate_invoices", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  associateId: integer("associate_id").notNull(),
+  projectId: integer("project_id"),
+  invoiceNumber: text("invoice_number"),
+  date: date("date").notNull(),
+  amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+  description: text("description"),
+  status: text("status").default("pending"),
+  paidDate: date("paid_date"),
+  notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -161,6 +185,8 @@ export const insertClientSchema = createInsertSchema(clients).omit({ id: true, c
 export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true });
 export const insertAssociateSchema = createInsertSchema(associates).omit({ id: true, createdAt: true });
 export const insertProjectSchema = createInsertSchema(projects).omit({ id: true, createdAt: true });
+export const insertProjectAssignmentSchema = createInsertSchema(projectAssignments).omit({ id: true, createdAt: true });
+export const insertAssociateInvoiceSchema = createInsertSchema(associateInvoices).omit({ id: true, createdAt: true });
 export const insertTaskSchema = createInsertSchema(tasks).omit({ id: true, createdAt: true });
 export const insertTimeEntrySchema = createInsertSchema(timeEntries).omit({ id: true, createdAt: true });
 export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true, createdAt: true });
@@ -178,6 +204,10 @@ export type InsertAssociate = z.infer<typeof insertAssociateSchema>;
 export type Associate = typeof associates.$inferSelect;
 export type InsertProject = z.infer<typeof insertProjectSchema>;
 export type Project = typeof projects.$inferSelect;
+export type InsertProjectAssignment = z.infer<typeof insertProjectAssignmentSchema>;
+export type ProjectAssignment = typeof projectAssignments.$inferSelect;
+export type InsertAssociateInvoice = z.infer<typeof insertAssociateInvoiceSchema>;
+export type AssociateInvoice = typeof associateInvoices.$inferSelect;
 export type InsertTask = z.infer<typeof insertTaskSchema>;
 export type Task = typeof tasks.$inferSelect;
 export type InsertTimeEntry = z.infer<typeof insertTimeEntrySchema>;

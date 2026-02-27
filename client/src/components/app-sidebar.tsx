@@ -11,6 +11,7 @@ import {
   CreditCard,
   Building2,
   Shield,
+  FileInput,
 } from "lucide-react";
 import {
   Sidebar,
@@ -40,6 +41,7 @@ const trackingItems = [
 
 const billingItems = [
   { title: "Invoices", url: "/invoices", icon: FileText },
+  { title: "Associate Invoices", url: "/associate-invoices", icon: FileInput },
   { title: "Payments", url: "/payments", icon: CreditCard },
 ];
 
