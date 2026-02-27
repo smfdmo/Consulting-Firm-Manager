@@ -512,8 +512,26 @@ export class DatabaseStorage implements IStorage {
       .filter(i => i.type === "external" && i.status === "paid")
       .reduce((sum, i) => sum + parseFloat(i.total || "0"), 0);
 
+    const allClients = await db.select().from(clients);
+    const clientMap = Object.fromEntries(allClients.map(c => [c.id, c.name]));
+
+    const activeProjectsList = activeProjects.map(p => ({
+      id: p.id,
+      name: p.name,
+      clientName: clientMap[p.clientId] || "Unknown",
+      clientId: p.clientId,
+      status: p.status,
+      contractType: p.contractType,
+      budgetAmount: p.budgetAmount,
+      hourlyRate: p.hourlyRate,
+      monthlyBillingAmount: p.monthlyBillingAmount,
+      startDate: p.startDate,
+      endDate: p.endDate,
+    }));
+
     return {
       activeProjectCount: activeProjects.length,
+      activeProjects: activeProjectsList,
       hoursThisWeek,
       hoursThisMonth,
       unbilledHours: Math.round(unbilledHours * 100) / 100,
@@ -524,7 +542,7 @@ export class DatabaseStorage implements IStorage {
       upcomingDeadlines: upcomingTasks,
       totalRevenue,
       totalProjects: allProjects.length,
-      totalClients: (await db.select().from(clients)).length,
+      totalClients: allClients.length,
     };
   }
 }

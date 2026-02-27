@@ -11,9 +11,11 @@ import {
   TrendingUp,
   Users,
   Calendar,
+  CalendarClock,
 } from "lucide-react";
 import { formatCurrency, formatHours, formatDate, getStatusColor } from "@/lib/formatters";
 import type { Task } from "@shared/schema";
+import { Link } from "wouter";
 
 export default function Dashboard() {
   const { data: stats, isLoading } = useQuery<any>({
@@ -221,6 +223,60 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      <Card data-testid="card-active-projects-list">
+        <CardHeader>
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            <FolderKanban className="h-4 w-4" />
+            Active Projects
+            {stats?.activeProjects?.length > 0 && (
+              <Badge variant="secondary" className="ml-auto">{stats.activeProjects.length}</Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {stats?.activeProjects?.length > 0 ? (
+            <div className="space-y-3">
+              {stats.activeProjects.map((project: any) => (
+                <div
+                  key={project.id}
+                  className="flex items-center justify-between gap-3 py-2 px-3 rounded-md hover:bg-muted/50 transition-colors"
+                  data-testid={`dashboard-project-${project.id}`}
+                >
+                  <div className="flex-1 min-w-0">
+                    <Link href="/projects" className="text-sm font-medium truncate hover:underline cursor-pointer" data-testid={`text-project-name-${project.id}`}>
+                      {project.name}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">{project.clientName}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
+                    {project.monthlyBillingAmount && (
+                      <span className="text-xs text-muted-foreground flex items-center gap-0.5">
+                        <CalendarClock className="w-3 h-3" />{formatCurrency(project.monthlyBillingAmount)}/mo
+                      </span>
+                    )}
+                    {project.hourlyRate && !project.monthlyBillingAmount && (
+                      <span className="text-xs text-muted-foreground">${project.hourlyRate}/hr</span>
+                    )}
+                    {project.startDate && (
+                      <span className="text-xs text-muted-foreground hidden md:inline">
+                        {formatDate(project.startDate)}{project.endDate ? ` - ${formatDate(project.endDate)}` : ""}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
+              <FolderKanban className="h-8 w-8 mb-2 opacity-50" />
+              <p className="text-sm">No active projects</p>
+              <Link href="/projects" className="text-xs text-primary hover:underline mt-1">View all projects</Link>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card>
