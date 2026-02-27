@@ -1,3 +1,4 @@
+import { useState, useEffect, useCallback } from "react";
 import { useLocation, Link } from "wouter";
 import {
   LayoutDashboard,
@@ -13,7 +14,10 @@ import {
   Shield,
   FileInput,
   CalendarCheck,
+  Moon,
+  Sun,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -26,6 +30,67 @@ import {
   SidebarHeader,
   SidebarFooter,
 } from "@/components/ui/sidebar";
+
+function getNextSunrise(): Date {
+  const now = new Date();
+  const sunrise = new Date(now);
+  sunrise.setHours(6, 30, 0, 0);
+  if (now >= sunrise) {
+    sunrise.setDate(sunrise.getDate() + 1);
+  }
+  return sunrise;
+}
+
+function useDarkMode() {
+  const [isDark, setIsDark] = useState(() => {
+    const stored = localStorage.getItem("darkUntilSunrise");
+    if (stored) {
+      const sunriseTime = new Date(stored).getTime();
+      if (Date.now() < sunriseTime) {
+        return true;
+      }
+      localStorage.removeItem("darkUntilSunrise");
+    }
+    return false;
+  });
+
+  const checkSunrise = useCallback(() => {
+    const stored = localStorage.getItem("darkUntilSunrise");
+    if (stored) {
+      const sunriseTime = new Date(stored).getTime();
+      if (Date.now() >= sunriseTime) {
+        localStorage.removeItem("darkUntilSunrise");
+        setIsDark(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, [isDark]);
+
+  useEffect(() => {
+    const interval = setInterval(checkSunrise, 60000);
+    return () => clearInterval(interval);
+  }, [checkSunrise]);
+
+  function toggle() {
+    if (isDark) {
+      localStorage.removeItem("darkUntilSunrise");
+      setIsDark(false);
+    } else {
+      const sunrise = getNextSunrise();
+      localStorage.setItem("darkUntilSunrise", sunrise.toISOString());
+      setIsDark(true);
+    }
+  }
+
+  return { isDark, toggle };
+}
 
 const mainItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
@@ -49,6 +114,7 @@ const billingItems = [
 
 export function AppSidebar() {
   const [location] = useLocation();
+  const { isDark, toggle } = useDarkMode();
 
   return (
     <Sidebar>
@@ -129,7 +195,26 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="p-4">
+      <SidebarFooter className="p-4 space-y-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start gap-2 h-8 text-xs"
+          onClick={toggle}
+          data-testid="button-dark-mode"
+        >
+          {isDark ? (
+            <>
+              <Sun className="w-3.5 h-3.5" />
+              <span>Light Mode</span>
+            </>
+          ) : (
+            <>
+              <Moon className="w-3.5 h-3.5" />
+              <span>Dark until sunrise</span>
+            </>
+          )}
+        </Button>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Building2 className="w-3.5 h-3.5" />
           <span>SPS LLC + MJPSA</span>
