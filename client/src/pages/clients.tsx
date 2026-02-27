@@ -8,15 +8,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign } from "lucide-react";
+import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus } from "lucide-react";
 import { getStatusColor } from "@/lib/formatters";
-import type { Client } from "@shared/schema";
+import type { Client, Contact } from "@shared/schema";
 import apTritonLogo from "@assets/image_1772154110057.jpeg";
 import lindaFireLogo from "@assets/MagicEraser_260201_195444_1772154165379.png";
 import fdacLogo from "@assets/fdac_logo_1772154199546.jpg";
@@ -41,10 +42,6 @@ const clientLogos: Record<string, string> = {
 
 const clientFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
-  contactName: z.string().optional().default(""),
-  contactTitle: z.string().optional().default(""),
-  contactEmail: z.string().optional().default(""),
-  contactPhone: z.string().optional().default(""),
   address: z.string().optional().default(""),
   website: z.string().optional().default(""),
   billingTerms: z.string().optional().default(""),
@@ -54,6 +51,217 @@ const clientFormSchema = z.object({
 
 type ClientFormValues = z.infer<typeof clientFormSchema>;
 
+const contactFormSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  title: z.string().optional().default(""),
+  email: z.string().optional().default(""),
+  phone: z.string().optional().default(""),
+  isPrimary: z.boolean().default(false),
+  notes: z.string().optional().default(""),
+});
+
+type ContactFormValues = z.infer<typeof contactFormSchema>;
+
+function ContactForm({ clientId, contact, onSuccess }: { clientId: number; contact?: Contact | null; onSuccess: () => void }) {
+  const { toast } = useToast();
+
+  const form = useForm<ContactFormValues>({
+    resolver: zodResolver(contactFormSchema),
+    defaultValues: {
+      name: contact?.name || "",
+      title: contact?.title || "",
+      email: contact?.email || "",
+      phone: contact?.phone || "",
+      isPrimary: contact?.isPrimary || false,
+      notes: contact?.notes || "",
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: ContactFormValues) => apiRequest("POST", `/api/clients/${clientId}/contacts`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", clientId, "contacts"] });
+      onSuccess();
+      toast({ title: "Contact added" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (data: ContactFormValues) => apiRequest("PATCH", `/api/contacts/${contact!.id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", clientId, "contacts"] });
+      onSuccess();
+      toast({ title: "Contact updated" });
+    },
+  });
+
+  function onSubmit(values: ContactFormValues) {
+    if (contact) {
+      updateMutation.mutate(values);
+    } else {
+      createMutation.mutate(values);
+    }
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <FormField control={form.control} name="name" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Name</FormLabel>
+              <FormControl><Input {...field} data-testid="input-contact-name" /></FormControl>
+              <FormMessage />
+            </FormItem>
+          )} />
+          <FormField control={form.control} name="title" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Title</FormLabel>
+              <FormControl><Input {...field} placeholder="e.g., Fire Chief" data-testid="input-contact-title" /></FormControl>
+            </FormItem>
+          )} />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <FormField control={form.control} name="email" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
+              <FormControl><Input type="email" {...field} data-testid="input-contact-email" /></FormControl>
+            </FormItem>
+          )} />
+          <FormField control={form.control} name="phone" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Phone</FormLabel>
+              <FormControl><Input {...field} data-testid="input-contact-phone" /></FormControl>
+            </FormItem>
+          )} />
+        </div>
+        <FormField control={form.control} name="isPrimary" render={({ field }) => (
+          <FormItem className="flex flex-row items-center gap-2 space-y-0">
+            <FormControl>
+              <Checkbox checked={field.value} onCheckedChange={field.onChange} data-testid="checkbox-is-primary" />
+            </FormControl>
+            <FormLabel className="text-sm font-normal">Primary contact</FormLabel>
+          </FormItem>
+        )} />
+        <FormField control={form.control} name="notes" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Notes</FormLabel>
+            <FormControl><Textarea {...field} data-testid="input-contact-notes" /></FormControl>
+          </FormItem>
+        )} />
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-contact">
+            {contact ? "Update" : "Add"} Contact
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
+
+function ClientContacts({ clientId }: { clientId: number }) {
+  const [addOpen, setAddOpen] = useState(false);
+  const [editContact, setEditContact] = useState<Contact | null>(null);
+  const { toast } = useToast();
+
+  const { data: contactsList = [] } = useQuery<Contact[]>({
+    queryKey: ["/api/clients", clientId, "contacts"],
+    queryFn: async () => {
+      const res = await fetch(`/api/clients/${clientId}/contacts`);
+      if (!res.ok) throw new Error("Failed to fetch contacts");
+      return res.json();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/contacts/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", clientId, "contacts"] });
+      toast({ title: "Contact removed" });
+    },
+  });
+
+  const primary = contactsList.filter(c => c.isPrimary);
+  const others = contactsList.filter(c => !c.isPrimary);
+  const sorted = [...primary, ...others];
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <User className="w-3 h-3" />
+          Contacts ({contactsList.length})
+        </div>
+        <Dialog open={addOpen} onOpenChange={setAddOpen}>
+          <DialogTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" data-testid={`button-add-contact-${clientId}`}>
+              <UserPlus className="w-3 h-3 mr-1" />Add
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-md">
+            <DialogHeader><DialogTitle>Add Contact</DialogTitle></DialogHeader>
+            <ContactForm clientId={clientId} onSuccess={() => setAddOpen(false)} />
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {sorted.length === 0 ? (
+        <p className="text-xs text-muted-foreground italic">No contacts yet</p>
+      ) : (
+        <div className="space-y-2">
+          {sorted.map((contact) => (
+            <div key={contact.id} className="bg-muted/50 rounded-lg p-2.5 space-y-1" data-testid={`contact-${contact.id}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm font-medium truncate" data-testid={`text-contact-name-${contact.id}`}>{contact.name}</span>
+                    {contact.isPrimary && (
+                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 shrink-0">
+                        <Star className="w-2.5 h-2.5 mr-0.5" />Primary
+                      </Badge>
+                    )}
+                  </div>
+                  {contact.title && (
+                    <p className="text-xs text-muted-foreground" data-testid={`text-contact-title-${contact.id}`}>{contact.title}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <Dialog open={editContact?.id === contact.id} onOpenChange={(open) => !open && setEditContact(null)}>
+                    <DialogTrigger asChild>
+                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setEditContact(contact)} data-testid={`button-edit-contact-${contact.id}`}>
+                        <Pencil className="w-3 h-3" />
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-md">
+                      <DialogHeader><DialogTitle>Edit Contact</DialogTitle></DialogHeader>
+                      {editContact && <ContactForm clientId={clientId} contact={editContact} onSuccess={() => setEditContact(null)} />}
+                    </DialogContent>
+                  </Dialog>
+                  <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => deleteMutation.mutate(contact.id)} data-testid={`button-delete-contact-${contact.id}`}>
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+                {contact.email && (
+                  <a href={`mailto:${contact.email}`} className="flex items-center gap-1 text-xs text-muted-foreground hover:underline" data-testid={`text-contact-email-${contact.id}`}>
+                    <Mail className="w-3 h-3" />{contact.email}
+                  </a>
+                )}
+                {contact.phone && (
+                  <a href={`tel:${contact.phone}`} className="flex items-center gap-1 text-xs text-muted-foreground hover:underline" data-testid={`text-contact-phone-${contact.id}`}>
+                    <Phone className="w-3 h-3" />{contact.phone}
+                  </a>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: () => void }) {
   const { toast } = useToast();
 
@@ -61,10 +269,6 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
     resolver: zodResolver(clientFormSchema),
     defaultValues: {
       name: client?.name || "",
-      contactName: client?.contactName || "",
-      contactTitle: client?.contactTitle || "",
-      contactEmail: client?.contactEmail || "",
-      contactPhone: client?.contactPhone || "",
       address: client?.address || "",
       website: client?.website || "",
       billingTerms: client?.billingTerms || "",
@@ -109,34 +313,6 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
             <FormMessage />
           </FormItem>
         )} />
-        <div className="grid grid-cols-2 gap-4">
-          <FormField control={form.control} name="contactName" render={({ field }) => (
-            <FormItem>
-              <FormLabel>Primary Contact Name</FormLabel>
-              <FormControl><Input {...field} data-testid="input-contact-name" /></FormControl>
-            </FormItem>
-          )} />
-          <FormField control={form.control} name="contactTitle" render={({ field }) => (
-            <FormItem>
-              <FormLabel>Contact Title</FormLabel>
-              <FormControl><Input {...field} placeholder="e.g., Fire Chief, Director" data-testid="input-contact-title" /></FormControl>
-            </FormItem>
-          )} />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <FormField control={form.control} name="contactEmail" render={({ field }) => (
-            <FormItem>
-              <FormLabel>Email</FormLabel>
-              <FormControl><Input type="email" {...field} data-testid="input-contact-email" /></FormControl>
-            </FormItem>
-          )} />
-          <FormField control={form.control} name="contactPhone" render={({ field }) => (
-            <FormItem>
-              <FormLabel>Phone</FormLabel>
-              <FormControl><Input {...field} data-testid="input-contact-phone" /></FormControl>
-            </FormItem>
-          )} />
-        </div>
         <FormField control={form.control} name="address" render={({ field }) => (
           <FormItem>
             <FormLabel>Address</FormLabel>
@@ -207,8 +383,7 @@ export default function Clients() {
   });
 
   const filtered = clients.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase()) ||
-    (c.contactName || "").toLowerCase().includes(search.toLowerCase())
+    c.name.toLowerCase().includes(search.toLowerCase())
   );
 
   if (isLoading) {
@@ -290,40 +465,9 @@ export default function Clients() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {client.contactName && (
-                    <div className="bg-muted/50 rounded-lg p-3 space-y-1">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                        <User className="w-3 h-3" />
-                        Primary Contact
-                      </div>
-                      <p className="text-sm font-medium" data-testid={`text-contact-name-${client.id}`}>
-                        {client.contactName}
-                      </p>
-                      {client.contactTitle && (
-                        <p className="text-xs text-muted-foreground" data-testid={`text-contact-title-${client.id}`}>
-                          {client.contactTitle}
-                        </p>
-                      )}
-                    </div>
-                  )}
+                  <ClientContacts clientId={client.id} />
 
                   <div className="space-y-1.5">
-                    {client.contactEmail && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Mail className="w-3.5 h-3.5 shrink-0" />
-                        <a href={`mailto:${client.contactEmail}`} className="truncate hover:underline transition-colors" data-testid={`text-email-${client.id}`}>
-                          {client.contactEmail}
-                        </a>
-                      </div>
-                    )}
-                    {client.contactPhone && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Phone className="w-3.5 h-3.5 shrink-0" />
-                        <a href={`tel:${client.contactPhone}`} className="hover:underline transition-colors" data-testid={`text-phone-${client.id}`}>
-                          {client.contactPhone}
-                        </a>
-                      </div>
-                    )}
                     {client.address && (
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <MapPin className="w-3.5 h-3.5 shrink-0" />

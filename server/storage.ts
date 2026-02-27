@@ -1,8 +1,9 @@
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import {
-  clients, projects, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments,
+  clients, contacts, projects, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments,
   type InsertClient, type Client,
+  type InsertContact, type Contact,
   type InsertProject, type Project,
   type InsertTask, type Task,
   type InsertTimeEntry, type TimeEntry,
@@ -18,6 +19,11 @@ export interface IStorage {
   createClient(data: InsertClient): Promise<Client>;
   updateClient(id: number, data: Partial<InsertClient>): Promise<Client | undefined>;
   deleteClient(id: number): Promise<void>;
+
+  getContactsByClient(clientId: number): Promise<Contact[]>;
+  createContact(data: InsertContact): Promise<Contact>;
+  updateContact(id: number, data: Partial<InsertContact>): Promise<Contact | undefined>;
+  deleteContact(id: number): Promise<void>;
 
   getProjects(): Promise<Project[]>;
   getProject(id: number): Promise<Project | undefined>;
@@ -83,7 +89,26 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteClient(id: number): Promise<void> {
+    await db.delete(contacts).where(eq(contacts.clientId, id));
     await db.delete(clients).where(eq(clients.id, id));
+  }
+
+  async getContactsByClient(clientId: number): Promise<Contact[]> {
+    return db.select().from(contacts).where(eq(contacts.clientId, clientId)).orderBy(desc(contacts.isPrimary));
+  }
+
+  async createContact(data: InsertContact): Promise<Contact> {
+    const [contact] = await db.insert(contacts).values(data).returning();
+    return contact;
+  }
+
+  async updateContact(id: number, data: Partial<InsertContact>): Promise<Contact | undefined> {
+    const [contact] = await db.update(contacts).set(data).where(eq(contacts.id, id)).returning();
+    return contact;
+  }
+
+  async deleteContact(id: number): Promise<void> {
+    await db.delete(contacts).where(eq(contacts.id, id));
   }
 
   async getProjects(): Promise<Project[]> {

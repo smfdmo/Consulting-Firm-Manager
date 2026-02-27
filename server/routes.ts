@@ -41,6 +41,28 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  // Contacts
+  app.get("/api/clients/:clientId/contacts", async (req, res) => {
+    const data = await storage.getContactsByClient(Number(req.params.clientId));
+    res.json(data);
+  });
+
+  app.post("/api/clients/:clientId/contacts", async (req, res) => {
+    const contact = await storage.createContact({ ...req.body, clientId: Number(req.params.clientId) });
+    res.status(201).json(contact);
+  });
+
+  app.patch("/api/contacts/:id", async (req, res) => {
+    const contact = await storage.updateContact(Number(req.params.id), req.body);
+    if (!contact) return res.status(404).json({ message: "Contact not found" });
+    res.json(contact);
+  });
+
+  app.delete("/api/contacts/:id", async (req, res) => {
+    await storage.deleteContact(Number(req.params.id));
+    res.status(204).send();
+  });
+
   // Projects
   app.get("/api/projects", async (_req, res) => {
     const data = await storage.getProjects();
