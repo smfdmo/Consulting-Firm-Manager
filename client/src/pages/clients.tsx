@@ -16,10 +16,10 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { ImageUpload } from "@/components/image-upload";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon, ChevronRight, FolderKanban, ChevronDown, ListTodo, Calendar, CalendarClock, Receipt, Eye, Lock, Send } from "lucide-react";
+import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon, ChevronRight, FolderKanban, ChevronDown, ListTodo, Calendar, CalendarClock, Receipt, Eye, Lock, Send, MessageSquare } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/lib/formatters";
 import { useLocation } from "wouter";
-import type { Client, Contact, Project, Task, Invoice, ProgressSnapshot } from "@shared/schema";
+import type { Client, Contact, Project, Task, Invoice, ProgressSnapshot, ProjectUpdate } from "@shared/schema";
 import apTritonLogo from "@assets/image_1772154110057.jpeg";
 import lindaFireLogo from "@assets/MagicEraser_260201_195444_1772154165379.png";
 import fdacLogo from "@assets/fdac_logo_1772154199546.jpg";
@@ -728,10 +728,89 @@ function ProjectTaskOrder({ projectId }: { projectId: number }) {
   );
 }
 
+function ProjectUpdates({ projectId }: { projectId: number }) {
+  const [content, setContent] = useState("");
+  const { toast } = useToast();
+
+  const { data: updates = [] } = useQuery<ProjectUpdate[]>({
+    queryKey: ["/api/projects", projectId, "updates"],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (text: string) => apiRequest("POST", `/api/projects/${projectId}/updates`, { content: text }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "updates"] });
+      setContent("");
+      toast({ title: "Update added" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/project-updates/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "updates"] });
+      toast({ title: "Update removed" });
+    },
+  });
+
+  return (
+    <div className="space-y-2 pt-2">
+      <div className="flex items-center gap-2">
+        <Input
+          placeholder="Add update..."
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          className="text-xs flex-1"
+          data-testid={`input-update-${projectId}`}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && content.trim()) createMutation.mutate(content.trim());
+          }}
+        />
+        <Button
+          size="sm"
+          disabled={!content.trim() || createMutation.isPending}
+          onClick={() => createMutation.mutate(content.trim())}
+          data-testid={`button-add-update-${projectId}`}
+        >
+          <Plus className="w-3 h-3" />
+        </Button>
+      </div>
+
+      {updates.length === 0 ? (
+        <p className="text-xs text-muted-foreground italic">No updates yet</p>
+      ) : (
+        <div className="space-y-1.5">
+          {updates.map(update => (
+            <div key={update.id} className="flex items-start gap-2 py-1 group" data-testid={`update-item-${update.id}`}>
+              <MessageSquare className="w-3 h-3 text-muted-foreground mt-0.5 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs">{update.content}</p>
+                <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5">
+                  {update.author && <span>{update.author}</span>}
+                  {update.createdAt && <span>{formatDate(update.createdAt)}</span>}
+                </div>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="p-0 opacity-0 group-hover:opacity-100 shrink-0"
+                onClick={() => deleteMutation.mutate(update.id)}
+                data-testid={`button-delete-update-${update.id}`}
+              >
+                <Trash2 className="w-2.5 h-2.5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ClientProjects({ clientId }: { clientId: number }) {
   const [addOpen, setAddOpen] = useState(false);
-  const [expandedProject, setExpandedProject] = useState<number | null>(null);
-  const [showTaskOrder, setShowTaskOrder] = useState<number | null>(null);
+  const [selectedProject, setSelectedProject] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<"tasks" | "updates">("tasks");
   const [, navigate] = useLocation();
 
   const { data: projects = [] } = useQuery<Project[]>({
@@ -761,37 +840,38 @@ function ClientProjects({ clientId }: { clientId: number }) {
       {projects.length === 0 ? (
         <p className="text-xs text-muted-foreground italic">No projects yet</p>
       ) : (
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           {projects.map((project) => {
-            const isExpanded = expandedProject === project.id;
-            const isTaskOrderOpen = showTaskOrder === project.id;
+            const isSelected = selectedProject === project.id;
 
             return (
               <div
                 key={project.id}
-                className="bg-muted/50 rounded-lg overflow-hidden"
+                className="rounded-lg overflow-hidden"
                 data-testid={`project-card-${project.id}`}
               >
                 <button
-                  className="w-full flex items-center gap-2 p-2.5 text-left transition-colors"
-                  onClick={() => setExpandedProject(isExpanded ? null : project.id)}
+                  className={`w-full flex items-center gap-2 p-2 text-left rounded-lg transition-colors ${isSelected ? "bg-primary/10 border border-primary/20" : "bg-muted/50 hover:bg-muted/80"}`}
+                  onClick={() => {
+                    setSelectedProject(isSelected ? null : project.id);
+                    setActiveTab("tasks");
+                  }}
                   data-testid={`button-toggle-project-${project.id}`}
                 >
-                  <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground shrink-0 transition-transform ${isExpanded ? "" : "-rotate-90"}`} />
                   <FolderKanban className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                  <span className="text-sm font-medium truncate flex-1">{project.name}</span>
+                  <span className={`text-sm truncate flex-1 ${isSelected ? "font-semibold" : "font-medium"}`}>{project.name}</span>
                   <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 h-4 shrink-0 ${getStatusColor(project.status || "pipeline")}`}>
                     {project.status}
                   </Badge>
+                  {project.budgetAmount && (
+                    <span className="text-[10px] text-muted-foreground shrink-0">{formatCurrency(project.budgetAmount)}</span>
+                  )}
                 </button>
 
-                {isExpanded && (
-                  <div className="px-2.5 pb-2.5 space-y-2">
+                {isSelected && (
+                  <div className="px-2 pb-2 pt-1 space-y-2">
                     <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
                       <Badge variant="outline" className="text-[10px]">{project.contractType}</Badge>
-                      {project.budgetAmount && (
-                        <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatCurrency(project.budgetAmount)}</span>
-                      )}
                       {project.hourlyRate && (
                         <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />${project.hourlyRate}/hr</span>
                       )}
@@ -808,20 +888,26 @@ function ClientProjects({ clientId }: { clientId: number }) {
                       <p className="text-xs text-muted-foreground">{project.description}</p>
                     )}
 
-                    <div className="flex items-center gap-1.5 pt-1">
-                      <Button
-                        variant={isTaskOrderOpen ? "secondary" : "outline"}
-                        size="sm"
-                        className="h-6 px-2 text-xs"
-                        onClick={() => setShowTaskOrder(isTaskOrderOpen ? null : project.id)}
-                        data-testid={`button-task-order-tab-${project.id}`}
+                    <div className="flex items-center gap-1 border-b">
+                      <button
+                        className={`px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${activeTab === "tasks" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                        onClick={() => setActiveTab("tasks")}
+                        data-testid={`tab-tasks-${project.id}`}
                       >
-                        <ListTodo className="w-3 h-3 mr-1" />Task Order
-                      </Button>
+                        <ListTodo className="w-3 h-3 inline mr-1" />Tasks
+                      </button>
+                      <button
+                        className={`px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${activeTab === "updates" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                        onClick={() => setActiveTab("updates")}
+                        data-testid={`tab-updates-${project.id}`}
+                      >
+                        <MessageSquare className="w-3 h-3 inline mr-1" />Updates
+                      </button>
+                      <div className="flex-1" />
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        className="h-6 px-2 text-xs"
+                        className="h-6 px-2 text-xs text-muted-foreground"
                         onClick={() => navigate(`/projects/${project.id}`)}
                         data-testid={`button-view-project-${project.id}`}
                       >
@@ -829,7 +915,8 @@ function ClientProjects({ clientId }: { clientId: number }) {
                       </Button>
                     </div>
 
-                    {isTaskOrderOpen && <ProjectTaskOrder projectId={project.id} />}
+                    {activeTab === "tasks" && <ProjectTaskOrder projectId={project.id} />}
+                    {activeTab === "updates" && <ProjectUpdates projectId={project.id} />}
                   </div>
                 )}
               </div>
