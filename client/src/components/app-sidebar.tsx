@@ -2,6 +2,7 @@ import { useLocation, Link } from "wouter";
 import {
   LayoutDashboard,
   Users,
+  UserCheck,
   FolderKanban,
   ListTodo,
   Clock,
@@ -27,6 +28,7 @@ import {
 const mainItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "Clients", url: "/clients", icon: Users },
+  { title: "Associates", url: "/associates", icon: UserCheck },
   { title: "Projects", url: "/projects", icon: FolderKanban },
   { title: "Tasks", url: "/tasks", icon: ListTodo },
 ];

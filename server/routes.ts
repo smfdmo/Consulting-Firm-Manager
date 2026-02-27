@@ -63,6 +63,34 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  // Associates
+  app.get("/api/associates", async (_req, res) => {
+    const data = await storage.getAssociates();
+    res.json(data);
+  });
+
+  app.get("/api/associates/:id", async (req, res) => {
+    const assoc = await storage.getAssociate(Number(req.params.id));
+    if (!assoc) return res.status(404).json({ message: "Associate not found" });
+    res.json(assoc);
+  });
+
+  app.post("/api/associates", async (req, res) => {
+    const assoc = await storage.createAssociate(req.body);
+    res.status(201).json(assoc);
+  });
+
+  app.patch("/api/associates/:id", async (req, res) => {
+    const assoc = await storage.updateAssociate(Number(req.params.id), req.body);
+    if (!assoc) return res.status(404).json({ message: "Associate not found" });
+    res.json(assoc);
+  });
+
+  app.delete("/api/associates/:id", async (req, res) => {
+    await storage.deleteAssociate(Number(req.params.id));
+    res.status(204).send();
+  });
+
   // Projects
   app.get("/api/projects", async (_req, res) => {
     const data = await storage.getProjects();

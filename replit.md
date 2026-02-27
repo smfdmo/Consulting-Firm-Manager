@@ -18,7 +18,9 @@ A full-stack web application for managing a consulting operation with two entiti
 - Every time entry and expense records "performed/paid by" entity (SPS or MJPSA)
 
 ## Database Schema
-- `clients` - SPS external clients with contact info and billing terms
+- `clients` - SPS external clients with contact info, billing terms, logos
+- `contacts` - Multiple contacts per client with name, title, email, phone, isPrimary flag
+- `associates` - Independent contractors and company owners with role, entity, contact info, photo
 - `projects` - Projects under clients with status, contract type, budgets
 - `tasks` - Task items with due dates, priority, entity assignment
 - `time_entries` - Time tracking with billable flag, rate, performed_by_entity
@@ -27,6 +29,14 @@ A full-stack web application for managing a consulting operation with two entiti
 - `invoice_line_items` - Line items for invoices
 - `payments` - Payment records against invoices
 
+## Associates
+- Roles: Owner, Senior Associate, Associate, Bookkeeper
+- Owners: Maurice Johnson (MJPSA), Mike Lozano (SPS)
+- Associates: Mike MacKenzie, Cristy Jorgensen, Ty Bailey, Scott Perryman, Brian Gonsalves, Nick Lawlor
+
+## Client Logos
+Client logos are imported from `attached_assets/` via Vite's `@assets` alias and mapped by client name in `client/src/pages/clients.tsx`. All 9 clients have logos.
+
 ## File Structure
 ```
 client/src/
@@ -34,7 +44,8 @@ client/src/
   lib/formatters.ts           - Currency, date, status formatting
   pages/
     dashboard.tsx             - Overview with KPIs
-    clients.tsx               - CRM for SPS clients
+    clients.tsx               - CRM for SPS clients (with multi-contact management)
+    associates.tsx            - Independent contractors and owners
     projects.tsx              - Project management
     tasks.tsx                 - Task tracking
     time-tracking.tsx         - Time entry logging
@@ -46,7 +57,7 @@ server/
   db.ts                       - Database connection
   storage.ts                  - Data access layer (DatabaseStorage)
   routes.ts                   - API endpoints
-  seed.ts                     - Sample data seeding
+  seed.ts                     - Seed data (clients + associates)
 
 shared/
   schema.ts                   - Drizzle schema + Zod insert schemas + types
@@ -55,6 +66,9 @@ shared/
 ## API Endpoints
 All prefixed with `/api/`:
 - `GET/POST /clients`, `GET/PATCH/DELETE /clients/:id`
+- `GET /clients/:id/contacts`, `POST /clients/:id/contacts`
+- `PATCH/DELETE /contacts/:id`
+- `GET/POST /associates`, `GET/PATCH/DELETE /associates/:id`
 - `GET/POST /projects`, `GET/PATCH/DELETE /projects/:id`
 - `GET/POST /tasks`, `PATCH/DELETE /tasks/:id`
 - `GET/POST /time-entries`, `PATCH/DELETE /time-entries/:id`

@@ -14,12 +14,14 @@ import TimeTracking from "@/pages/time-tracking";
 import Expenses from "@/pages/expenses";
 import Invoices from "@/pages/invoices";
 import Payments from "@/pages/payments";
+import Associates from "@/pages/associates";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/clients" component={Clients} />
+      <Route path="/associates" component={Associates} />
       <Route path="/projects" component={Projects} />
       <Route path="/tasks" component={Tasks} />
       <Route path="/time" component={TimeTracking} />

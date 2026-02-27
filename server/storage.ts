@@ -1,9 +1,10 @@
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import {
-  clients, contacts, projects, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments,
+  clients, contacts, associates, projects, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments,
   type InsertClient, type Client,
   type InsertContact, type Contact,
+  type InsertAssociate, type Associate,
   type InsertProject, type Project,
   type InsertTask, type Task,
   type InsertTimeEntry, type TimeEntry,
@@ -24,6 +25,12 @@ export interface IStorage {
   createContact(data: InsertContact): Promise<Contact>;
   updateContact(id: number, data: Partial<InsertContact>): Promise<Contact | undefined>;
   deleteContact(id: number): Promise<void>;
+
+  getAssociates(): Promise<Associate[]>;
+  getAssociate(id: number): Promise<Associate | undefined>;
+  createAssociate(data: InsertAssociate): Promise<Associate>;
+  updateAssociate(id: number, data: Partial<InsertAssociate>): Promise<Associate | undefined>;
+  deleteAssociate(id: number): Promise<void>;
 
   getProjects(): Promise<Project[]>;
   getProject(id: number): Promise<Project | undefined>;
@@ -109,6 +116,29 @@ export class DatabaseStorage implements IStorage {
 
   async deleteContact(id: number): Promise<void> {
     await db.delete(contacts).where(eq(contacts.id, id));
+  }
+
+  async getAssociates(): Promise<Associate[]> {
+    return db.select().from(associates).orderBy(associates.name);
+  }
+
+  async getAssociate(id: number): Promise<Associate | undefined> {
+    const [assoc] = await db.select().from(associates).where(eq(associates.id, id));
+    return assoc;
+  }
+
+  async createAssociate(data: InsertAssociate): Promise<Associate> {
+    const [assoc] = await db.insert(associates).values(data).returning();
+    return assoc;
+  }
+
+  async updateAssociate(id: number, data: Partial<InsertAssociate>): Promise<Associate | undefined> {
+    const [assoc] = await db.update(associates).set(data).where(eq(associates.id, id)).returning();
+    return assoc;
+  }
+
+  async deleteAssociate(id: number): Promise<void> {
+    await db.delete(associates).where(eq(associates.id, id));
   }
 
   async getProjects(): Promise<Project[]> {
