@@ -71,6 +71,7 @@ export interface IStorage {
 
   getTimeEntries(): Promise<TimeEntry[]>;
   getTimeEntriesByProject(projectId: number): Promise<TimeEntry[]>;
+  getTimeEntriesByAssociate(associateId: number): Promise<TimeEntry[]>;
   createTimeEntry(data: InsertTimeEntry): Promise<TimeEntry>;
   updateTimeEntry(id: number, data: Partial<InsertTimeEntry>): Promise<TimeEntry | undefined>;
   deleteTimeEntry(id: number): Promise<void>;
@@ -267,6 +268,10 @@ export class DatabaseStorage implements IStorage {
 
   async getTimeEntriesByProject(projectId: number): Promise<TimeEntry[]> {
     return db.select().from(timeEntries).where(eq(timeEntries.projectId, projectId));
+  }
+
+  async getTimeEntriesByAssociate(associateId: number): Promise<TimeEntry[]> {
+    return db.select().from(timeEntries).where(eq(timeEntries.associateId, associateId)).orderBy(desc(timeEntries.date));
   }
 
   async createTimeEntry(data: InsertTimeEntry): Promise<TimeEntry> {

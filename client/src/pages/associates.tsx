@@ -15,9 +15,10 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { ImageUpload } from "@/components/image-upload";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Search, Mail, Phone, MapPin, UserCheck, Pencil, Trash2, User, Crown, Building2, FolderKanban, Receipt, DollarSign, ChevronDown, Send } from "lucide-react";
+import { Plus, Search, Mail, Phone, MapPin, UserCheck, Pencil, Trash2, User, Crown, Building2, FolderKanban, Receipt, DollarSign, ChevronDown, Send, Clock } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/formatters";
-import type { Associate, Project, ProjectAssignment, AssociateInvoice } from "@shared/schema";
+import type { Associate, Project, ProjectAssignment, AssociateInvoice, TimeEntry } from "@shared/schema";
 
 const roleColors: Record<string, string> = {
   "Owner": "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
@@ -329,8 +330,163 @@ function AssociateInvoices({ associateId }: { associateId: number }) {
   );
 }
 
+function AssociateTimeTracking({ associate }: { associate: Associate }) {
+  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [duration, setDuration] = useState("");
+  const [description, setDescription] = useState("");
+  const [selectedProject, setSelectedProject] = useState("");
+  const [billable, setBillable] = useState(true);
+  const { toast } = useToast();
+
+  const { data: entries = [] } = useQuery<TimeEntry[]>({
+    queryKey: ["/api/associates", associate.id, "time-entries"],
+  });
+
+  const { data: assignments = [] } = useQuery<ProjectAssignment[]>({
+    queryKey: ["/api/associates", associate.id, "assignments"],
+  });
+
+  const { data: allProjects = [] } = useQuery<Project[]>({
+    queryKey: ["/api/projects"],
+  });
+
+  const projectMap = Object.fromEntries(allProjects.map(p => [p.id, p]));
+  const assignedProjects = assignments.map(a => projectMap[a.projectId]).filter(Boolean) as Project[];
+
+  const createMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/time-entries", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/associates", associate.id, "time-entries"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
+      setDuration("");
+      setDescription("");
+      toast({ title: "Time entry added" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/time-entries/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/associates", associate.id, "time-entries"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
+      toast({ title: "Time entry removed" });
+    },
+  });
+
+  function handleSubmit() {
+    if (!selectedProject || !duration) return;
+    const assignment = assignments.find(a => a.projectId === Number(selectedProject));
+    createMutation.mutate({
+      projectId: Number(selectedProject),
+      associateId: associate.id,
+      date,
+      duration,
+      description: description || null,
+      billable,
+      rate: assignment?.hourlyRate || null,
+      performedByEntity: associate.entity || "SPS",
+    });
+  }
+
+  const totalHours = entries.reduce((sum, e) => sum + (parseFloat(e.duration || "0") || 0), 0);
+  const thisWeekEntries = entries.filter(e => {
+    const entryDate = new Date(e.date);
+    const now = new Date();
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() - now.getDay());
+    weekStart.setHours(0, 0, 0, 0);
+    return entryDate >= weekStart;
+  });
+  const weekHours = thisWeekEntries.reduce((sum, e) => sum + (parseFloat(e.duration || "0") || 0), 0);
+
+  return (
+    <div className="space-y-3 pt-2">
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div className="bg-muted/50 rounded-lg p-2">
+          <span className="text-muted-foreground">This Week</span>
+          <p className="font-semibold" data-testid={`text-week-hours-${associate.id}`}>{weekHours.toFixed(1)} hrs</p>
+        </div>
+        <div className="bg-muted/50 rounded-lg p-2">
+          <span className="text-muted-foreground">All Time</span>
+          <p className="font-semibold" data-testid={`text-total-hours-${associate.id}`}>{totalHours.toFixed(1)} hrs</p>
+        </div>
+      </div>
+
+      <div className="border rounded-lg p-3 space-y-2">
+        <span className="text-xs font-medium">Log Time</span>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="text-[10px] text-muted-foreground">Date</label>
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="text-xs" data-testid={`input-time-date-${associate.id}`} />
+          </div>
+          <div>
+            <label className="text-[10px] text-muted-foreground">Hours</label>
+            <Input type="number" step="0.25" min="0" placeholder="0.0" value={duration} onChange={(e) => setDuration(e.target.value)} className="text-xs" data-testid={`input-time-hours-${associate.id}`} />
+          </div>
+        </div>
+        <div>
+          <label className="text-[10px] text-muted-foreground">Project</label>
+          {assignedProjects.length === 0 ? (
+            <p className="text-xs text-muted-foreground italic">No assigned projects. Assign this associate to projects first.</p>
+          ) : (
+            <Select value={selectedProject} onValueChange={setSelectedProject}>
+              <SelectTrigger className="text-xs" data-testid={`select-time-project-${associate.id}`}><SelectValue placeholder="Select project..." /></SelectTrigger>
+              <SelectContent>
+                {assignedProjects.map(p => (
+                  <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+        <div>
+          <label className="text-[10px] text-muted-foreground">Description</label>
+          <Input placeholder="What did you work on?" value={description} onChange={(e) => setDescription(e.target.value)} className="text-xs" data-testid={`input-time-desc-${associate.id}`} />
+        </div>
+        <div className="flex items-center justify-between">
+          <label className="flex items-center gap-2 text-xs">
+            <Checkbox checked={billable} onCheckedChange={(v) => setBillable(!!v)} data-testid={`checkbox-billable-${associate.id}`} />
+            Billable
+          </label>
+          <Button size="sm" className="text-xs" disabled={!selectedProject || !duration || createMutation.isPending} onClick={handleSubmit} data-testid={`button-log-time-${associate.id}`}>
+            <Plus className="w-3 h-3 mr-1" />Log
+          </Button>
+        </div>
+      </div>
+
+      {entries.length > 0 && (
+        <div className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Recent Entries</span>
+          {entries.slice(0, 10).map(entry => (
+            <div key={entry.id} className="flex items-center gap-2 py-1 text-xs group" data-testid={`time-entry-${entry.id}`}>
+              <Clock className="w-3 h-3 text-muted-foreground shrink-0" />
+              <span className="text-muted-foreground shrink-0">{formatDate(entry.date)}</span>
+              <span className="font-medium shrink-0">{parseFloat(entry.duration || "0").toFixed(1)}h</span>
+              <span className="truncate flex-1 text-muted-foreground">{projectMap[entry.projectId]?.name || `Project #${entry.projectId}`}</span>
+              {entry.description && <span className="truncate text-muted-foreground max-w-[100px]">{entry.description}</span>}
+              {!entry.billable && <Badge variant="outline" className="text-[10px] px-1 py-0">Non-bill</Badge>}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="p-0 opacity-0 group-hover:opacity-100 shrink-0"
+                onClick={() => deleteMutation.mutate(entry.id)}
+                data-testid={`button-delete-time-${entry.id}`}
+              >
+                <Trash2 className="w-2.5 h-2.5" />
+              </Button>
+            </div>
+          ))}
+          {entries.length > 10 && (
+            <p className="text-[10px] text-muted-foreground italic">Showing 10 of {entries.length} entries</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AssociateCard({ associate }: { associate: Associate }) {
-  const [activeTab, setActiveTab] = useState<"projects" | "invoices" | "edit" | null>(null);
+  const [activeTab, setActiveTab] = useState<"projects" | "invoices" | "time" | "edit" | null>(null);
   const { toast } = useToast();
 
   const deleteMutation = useMutation({
@@ -440,6 +596,13 @@ function AssociateCard({ associate }: { associate: Associate }) {
                 <Receipt className="w-3 h-3 inline mr-1" />Invoices
               </button>
               <button
+                className={`px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${activeTab === "time" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setActiveTab(activeTab === "time" ? null : "time")}
+                data-testid={`tab-time-${associate.id}`}
+              >
+                <Clock className="w-3 h-3 inline mr-1" />Time
+              </button>
+              <button
                 className={`px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${activeTab === "edit" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 onClick={() => setActiveTab(activeTab === "edit" ? null : "edit")}
                 data-testid={`tab-edit-${associate.id}`}
@@ -450,6 +613,7 @@ function AssociateCard({ associate }: { associate: Associate }) {
 
             {activeTab === "projects" && <AssociateProjects associateId={associate.id} />}
             {activeTab === "invoices" && <AssociateInvoices associateId={associate.id} />}
+            {activeTab === "time" && <AssociateTimeTracking associate={associate} />}
             {activeTab === "edit" && (
               <div className="pt-2">
                 <AssociateForm associate={associate} onSuccess={() => setActiveTab(null)} />

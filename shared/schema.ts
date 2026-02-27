@@ -135,6 +135,7 @@ export const timeEntries = pgTable("time_entries", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   projectId: integer("project_id").notNull(),
   taskId: integer("task_id"),
+  associateId: integer("associate_id"),
   date: date("date").notNull(),
   duration: decimal("duration", { precision: 6, scale: 2 }).notNull(),
   description: text("description"),

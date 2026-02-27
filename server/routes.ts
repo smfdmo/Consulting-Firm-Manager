@@ -339,6 +339,11 @@ export async function registerRoutes(
   });
 
   // Time Entries
+  app.get("/api/associates/:associateId/time-entries", async (req, res) => {
+    const data = await storage.getTimeEntriesByAssociate(Number(req.params.associateId));
+    res.json(data);
+  });
+
   app.get("/api/time-entries", async (_req, res) => {
     const data = await storage.getTimeEntries();
     res.json(data);

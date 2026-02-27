@@ -26,7 +26,7 @@ A full-stack web application for managing a consulting operation with two entiti
 - `associate_invoices` - Invoices submitted by associates (pending/approved/paid)
 - `project_updates` - Project notes/updates timeline with content, author
 - `tasks` - Task items with due dates, priority, entity assignment
-- `time_entries` - Time tracking with billable flag, rate, performed_by_entity
+- `time_entries` - Time tracking with billable flag, rate, performed_by_entity, associateId
 - `expenses` - Project expenses with reimbursable flag, paid_by_entity
 - `invoices` - External (SPS to client) and Internal (MJPSA to SPS)
 - `invoice_line_items` - Line items for invoices
@@ -52,7 +52,7 @@ client/src/
     client-portal.tsx         - Read-only client portal (no sidebar, token-based access)
     clients.tsx               - CRM for SPS clients (cards with expandable project sections + task order tabs, Add/Edit with logo upload + primary contact)
     client-detail.tsx         - Client detail page: projects with inline tasks, contacts (add/edit/delete), Edit Client dialog, summary
-    associates.tsx            - Independent contractors and owners (with company field and photo upload)
+    associates.tsx            - Independent contractors and owners (tabs: Projects, Invoices, Time Tracking, Edit)
     projects.tsx              - Project management (clickable project names → detail page)
     project-detail.tsx        - Project detail page: inline task creation, updates timeline, team assignments
     tasks.tsx                 - Task tracking
