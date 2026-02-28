@@ -19,7 +19,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   ArrowLeft, Plus, Calendar, DollarSign, MapPin, Globe, Mail, Phone,
   FolderKanban, ListTodo, Users, FileText, Trash2, Clock, Building2, Upload, Loader2,
-  Pencil, UserPlus, Star, ChevronRight, ChevronDown,
+  Pencil, UserPlus, Star, ChevronRight, ChevronDown, ArrowUp, ArrowDown,
 } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/lib/formatters";
 import { Link, useRoute } from "wouter";
@@ -703,7 +703,26 @@ export default function ClientDetail() {
   });
 
   const { data: allProjects = [] } = useQuery<Project[]>({ queryKey: ["/api/projects"] });
-  const clientProjects = allProjects.filter(p => p.clientId === clientId);
+  const clientProjects = allProjects
+    .filter(p => p.clientId === clientId)
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+
+  const reorderMutation = useMutation({
+    mutationFn: ({ id, sortOrder }: { id: number; sortOrder: number }) =>
+      apiRequest("PATCH", `/api/projects/${id}`, { sortOrder }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+    },
+  });
+
+  function moveProject(idx: number, direction: "up" | "down") {
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= clientProjects.length) return;
+    const current = clientProjects[idx];
+    const swap = clientProjects[swapIdx];
+    reorderMutation.mutate({ id: current.id, sortOrder: swapIdx });
+    reorderMutation.mutate({ id: swap.id, sortOrder: idx });
+  }
 
   const deleteContactMutation = useMutation({
     mutationFn: (id: number) => apiRequest("DELETE", `/api/contacts/${id}`),
@@ -821,21 +840,43 @@ export default function ClientDetail() {
                   const isSelected = selectedProjectId === project.id;
                   return (
                     <div key={project.id} className={idx < clientProjects.length - 1 ? "border-b" : ""}>
-                      <button
-                        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 transition-colors"
-                        onClick={() => setSelectedProjectId(isSelected ? null : project.id)}
-                        data-testid={`button-select-project-${project.id}`}
-                      >
-                        {isSelected ? (
-                          <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
-                        ) : (
-                          <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
-                        )}
-                        <FolderKanban className="w-4 h-4 text-primary shrink-0" />
-                        <span className="text-sm font-medium flex-1">{project.name}</span>
-                        <Badge variant="secondary" className={`text-xs ${getStatusColor(project.status || "pipeline")}`}>{project.status}</Badge>
-                        <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
-                      </button>
+                      <div className="flex items-center">
+                        <div className="flex flex-col border-r px-1 py-1">
+                          <Button
+                            variant="ghost" size="sm"
+                            className="h-5 w-5 p-0"
+                            disabled={idx === 0}
+                            onClick={(e) => { e.stopPropagation(); moveProject(idx, "up"); }}
+                            data-testid={`button-move-up-${project.id}`}
+                          >
+                            <ArrowUp className="w-3 h-3" />
+                          </Button>
+                          <Button
+                            variant="ghost" size="sm"
+                            className="h-5 w-5 p-0"
+                            disabled={idx === clientProjects.length - 1}
+                            onClick={(e) => { e.stopPropagation(); moveProject(idx, "down"); }}
+                            data-testid={`button-move-down-${project.id}`}
+                          >
+                            <ArrowDown className="w-3 h-3" />
+                          </Button>
+                        </div>
+                        <button
+                          className="flex-1 flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 transition-colors"
+                          onClick={() => setSelectedProjectId(isSelected ? null : project.id)}
+                          data-testid={`button-select-project-${project.id}`}
+                        >
+                          {isSelected ? (
+                            <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                          )}
+                          <FolderKanban className="w-4 h-4 text-primary shrink-0" />
+                          <span className="text-sm font-medium flex-1">{project.name}</span>
+                          <Badge variant="secondary" className={`text-xs ${getStatusColor(project.status || "pipeline")}`}>{project.status}</Badge>
+                          <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
+                        </button>
+                      </div>
                       {isSelected && (
                         <div className="px-4 pb-4 pt-1 border-t bg-muted/20">
                           <ProjectTasksExpanded project={project} />
