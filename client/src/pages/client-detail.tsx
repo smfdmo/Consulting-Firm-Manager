@@ -705,7 +705,12 @@ export default function ClientDetail() {
   const { data: allProjects = [] } = useQuery<Project[]>({ queryKey: ["/api/projects"] });
   const clientProjects = allProjects
     .filter(p => p.clientId === clientId)
-    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    .sort((a, b) => {
+      const aInactive = a.status === "completed" || a.status === "on-hold" || a.status === "inactive" ? 1 : 0;
+      const bInactive = b.status === "completed" || b.status === "on-hold" || b.status === "inactive" ? 1 : 0;
+      if (aInactive !== bInactive) return aInactive - bInactive;
+      return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+    });
 
   const reorderMutation = useMutation({
     mutationFn: ({ id, sortOrder }: { id: number; sortOrder: number }) =>
