@@ -13,9 +13,9 @@ import { formatCurrency, formatDate, getStatusColor } from "@/lib/formatters";
 import {
   Clock, FolderKanban, Receipt, LogOut, Plus, Trash2, User, ArrowLeft, Eye,
   TrendingUp, DollarSign, Calendar, FileText, Send, ChevronDown, ChevronUp,
-  Briefcase, Timer, CheckCircle2
+  Briefcase, Timer, CheckCircle2, ListTodo, Circle, CheckCircle, AlertCircle
 } from "lucide-react";
-import type { Associate, Project, Client, ProjectAssignment, AssociateInvoice, TimeEntry } from "@shared/schema";
+import type { Associate, Project, Client, ProjectAssignment, AssociateInvoice, TimeEntry, Task } from "@shared/schema";
 import spsLogo from "@assets/fulllogo_transparent_nobuffer_copy_1772211201266.png";
 
 export default function AssociatePortal({ user, onExitViewAs }: { user: any; onExitViewAs?: () => void }) {
@@ -354,12 +354,207 @@ function PortalTimeTracking({
   );
 }
 
+function ProjectDetail({
+  project, assignment, client, onBack
+}: {
+  project: Project;
+  assignment: ProjectAssignment;
+  client?: Client;
+  onBack: () => void;
+}) {
+  const { data: tasks = [], isLoading } = useQuery<Task[]>({
+    queryKey: ["/api/tasks/project", project.id],
+    staleTime: 0,
+  });
+
+  const statusIcons: Record<string, typeof Circle> = {
+    todo: Circle,
+    "in-progress": Timer,
+    "in_progress": Timer,
+    done: CheckCircle,
+    completed: CheckCircle,
+    blocked: AlertCircle,
+  };
+
+  const statusColors: Record<string, string> = {
+    todo: "text-muted-foreground",
+    "in-progress": "text-blue-500",
+    "in_progress": "text-blue-500",
+    done: "text-emerald-500",
+    completed: "text-emerald-500",
+    blocked: "text-red-500",
+  };
+
+  const priorityColors: Record<string, string> = {
+    low: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+    medium: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
+    high: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
+    urgent: "bg-red-200 text-red-800 dark:bg-red-900/50 dark:text-red-200",
+  };
+
+  const completedCount = tasks.filter(t => t.status === "done" || t.status === "completed").length;
+  const totalBudget = tasks.reduce((sum, t) => sum + (parseFloat(t.taskBudget || "0") || 0), 0);
+  const avgProgress = tasks.length > 0
+    ? tasks.reduce((sum, t) => sum + (parseFloat(t.percentComplete || "0") || 0), 0) / tasks.length
+    : 0;
+
+  return (
+    <div className="space-y-4">
+      <button
+        onClick={onBack}
+        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+        data-testid="button-back-to-projects"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        Back to All Projects
+      </button>
+
+      <Card data-testid={`card-project-detail-${project.id}`}>
+        <CardContent className="p-5">
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 mb-1">
+                <h2 className="font-semibold text-lg" data-testid="text-project-detail-name">{project.name}</h2>
+                <Badge variant="secondary" className={`text-xs ${getStatusColor(project.status || "pipeline")}`}>{project.status}</Badge>
+              </div>
+              {client && <p className="text-sm text-muted-foreground">{client.name}</p>}
+              {project.description && <p className="text-sm text-muted-foreground mt-2">{project.description}</p>}
+            </div>
+            <div className="text-right shrink-0 space-y-1">
+              {assignment.role && <Badge variant="outline" className="text-xs">{assignment.role}</Badge>}
+              {assignment.hourlyRate && (
+                <p className="text-sm font-medium text-muted-foreground">{formatCurrency(assignment.hourlyRate)}/hr</p>
+              )}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {project.startDate && (
+              <div className="p-3 rounded-lg bg-muted/50">
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Start</p>
+                <p className="text-sm font-medium">{formatDate(project.startDate)}</p>
+              </div>
+            )}
+            {project.endDate && (
+              <div className="p-3 rounded-lg bg-muted/50">
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">End</p>
+                <p className="text-sm font-medium">{formatDate(project.endDate)}</p>
+              </div>
+            )}
+            {project.billingMethod && (
+              <div className="p-3 rounded-lg bg-muted/50">
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Billing</p>
+                <p className="text-sm font-medium capitalize">{project.billingMethod.replace(/_/g, " ")}</p>
+              </div>
+            )}
+            {project.budgetAmount && (
+              <div className="p-3 rounded-lg bg-muted/50">
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Budget</p>
+                <p className="text-sm font-medium">{formatCurrency(project.budgetAmount)}</p>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card data-testid="card-project-tasks">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <ListTodo className="w-4 h-4" />
+            Tasks
+            <Badge variant="secondary" className="ml-1">{tasks.length}</Badge>
+            {tasks.length > 0 && (
+              <span className="ml-auto text-xs font-normal text-muted-foreground">
+                {completedCount}/{tasks.length} completed · {Math.round(avgProgress)}% avg progress
+                {totalBudget > 0 && <> · {formatCurrency(String(totalBudget))} budget</>}
+              </span>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {isLoading ? (
+            <div className="space-y-2">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="h-12 bg-muted/50 rounded-md animate-pulse" />
+              ))}
+            </div>
+          ) : tasks.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <ListTodo className="w-8 h-8 mx-auto mb-2 opacity-30" />
+              <p className="text-sm">No tasks for this project yet</p>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {tasks.map(task => {
+                const StatusIcon = statusIcons[task.status || "todo"] || Circle;
+                const statusColor = statusColors[task.status || "todo"] || "text-muted-foreground";
+                const pctComplete = parseFloat(task.percentComplete || "0") || 0;
+                return (
+                  <div
+                    key={task.id}
+                    className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/30 transition-colors"
+                    data-testid={`task-${task.id}`}
+                  >
+                    <StatusIcon className={`w-4 h-4 shrink-0 ${statusColor}`} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className={`text-sm font-medium truncate ${
+                          (task.status === "done" || task.status === "completed") ? "line-through text-muted-foreground" : ""
+                        }`}>
+                          {task.title}
+                        </p>
+                        {task.priority && task.priority !== "medium" && (
+                          <Badge variant="secondary" className={`text-[10px] ${priorityColors[task.priority] || ""}`}>
+                            {task.priority}
+                          </Badge>
+                        )}
+                      </div>
+                      {task.description && (
+                        <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{task.description}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      {task.taskBudget && parseFloat(task.taskBudget) > 0 && (
+                        <span className="text-xs text-muted-foreground">{formatCurrency(task.taskBudget)}</span>
+                      )}
+                      {pctComplete > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <div className="w-16 h-1.5 rounded-full bg-muted overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                pctComplete >= 100 ? "bg-emerald-500" : pctComplete >= 50 ? "bg-blue-500" : "bg-amber-500"
+                              }`}
+                              style={{ width: `${Math.min(pctComplete, 100)}%` }}
+                            />
+                          </div>
+                          <span className="text-xs text-muted-foreground w-8 text-right">{Math.round(pctComplete)}%</span>
+                        </div>
+                      )}
+                      {task.dueDate && (
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />
+                          {formatDate(task.dueDate)}
+                        </span>
+                      )}
+                      <Badge variant="outline" className="text-[10px] capitalize">{(task.status || "todo").replace(/[_-]/g, " ")}</Badge>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function PortalProjects({
   assignments, projectMap
 }: {
   assignments: ProjectAssignment[];
   projectMap: Record<number, Project>;
 }) {
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const { data: clients = [] } = useQuery<Client[]>({ queryKey: ["/api/clients"] });
   const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
 
@@ -377,61 +572,58 @@ function PortalProjects({
     );
   }
 
-  const active = assignments.filter(a => projectMap[a.projectId]?.status === "active");
-  const other = assignments.filter(a => projectMap[a.projectId]?.status !== "active");
+  const selectedAssignment = assignments.find(a => a.projectId === selectedProjectId);
+  const selectedProject = selectedProjectId ? projectMap[selectedProjectId] : null;
 
-  function renderProjectCard(a: ProjectAssignment) {
-    const project = projectMap[a.projectId];
-    if (!project) return null;
-    const client = clientMap[project.clientId];
+  if (selectedProject && selectedAssignment) {
     return (
-      <Card key={a.id} className="hover:shadow-md transition-shadow" data-testid={`portal-project-${project.id}`}>
-        <CardContent className="p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <h3 className="font-semibold text-sm">{project.name}</h3>
-                <Badge variant="secondary" className={`text-[10px] ${getStatusColor(project.status || "pipeline")}`}>{project.status}</Badge>
-              </div>
-              {client && <p className="text-xs text-muted-foreground mb-2">{client.name}</p>}
-              {project.description && <p className="text-xs text-muted-foreground line-clamp-2">{project.description}</p>}
-            </div>
-            <div className="text-right shrink-0 space-y-1">
-              {a.role && <Badge variant="outline" className="text-[10px]">{a.role}</Badge>}
-              {a.hourlyRate && (
-                <p className="text-xs font-medium text-muted-foreground">{formatCurrency(a.hourlyRate)}/hr</p>
-              )}
-            </div>
-          </div>
-          {(project.startDate || project.endDate) && (
-            <div className="flex items-center gap-1.5 mt-3 text-xs text-muted-foreground">
-              <Calendar className="w-3.5 h-3.5" />
-              {project.startDate && <span>{formatDate(project.startDate)}</span>}
-              {project.startDate && project.endDate && <span>-</span>}
-              {project.endDate && <span>{formatDate(project.endDate)}</span>}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <ProjectDetail
+        project={selectedProject}
+        assignment={selectedAssignment}
+        client={clientMap[selectedProject.clientId]}
+        onBack={() => setSelectedProjectId(null)}
+      />
     );
   }
 
+  const sortedAssignments = [...assignments].sort((a, b) => {
+    const pa = projectMap[a.projectId];
+    const pb = projectMap[b.projectId];
+    if (pa?.status === "active" && pb?.status !== "active") return -1;
+    if (pa?.status !== "active" && pb?.status === "active") return 1;
+    return (pa?.name || "").localeCompare(pb?.name || "");
+  });
+
   return (
-    <div className="space-y-6">
-      {active.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-emerald-500" />Active Projects ({active.length})
-          </h3>
-          <div className="grid gap-3">{active.map(renderProjectCard)}</div>
-        </div>
-      )}
-      {other.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-muted-foreground">Other Projects ({other.length})</h3>
-          <div className="grid gap-3">{other.map(renderProjectCard)}</div>
-        </div>
-      )}
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {sortedAssignments.map(a => {
+          const project = projectMap[a.projectId];
+          if (!project) return null;
+          return (
+            <button
+              key={a.id}
+              onClick={() => setSelectedProjectId(project.id)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-lg border bg-card hover:bg-accent hover:shadow-sm transition-all text-left"
+              data-testid={`portal-project-tab-${project.id}`}
+            >
+              <div className={`w-2 h-2 rounded-full shrink-0 ${
+                project.status === "active" ? "bg-emerald-500" : project.status === "completed" ? "bg-blue-500" : "bg-muted-foreground/40"
+              }`} />
+              <div>
+                <p className="text-sm font-medium">{project.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {clientMap[project.clientId]?.name || ""}{a.role ? ` · ${a.role}` : ""}
+                </p>
+              </div>
+              <Badge variant="secondary" className={`text-[10px] ml-2 ${getStatusColor(project.status || "pipeline")}`}>
+                {project.status}
+              </Badge>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground text-center pt-2">Select a project to view details and tasks</p>
     </div>
   );
 }
