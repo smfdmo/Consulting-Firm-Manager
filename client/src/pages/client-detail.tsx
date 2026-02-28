@@ -19,7 +19,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   ArrowLeft, Plus, Calendar, DollarSign, MapPin, Globe, Mail, Phone,
   FolderKanban, ListTodo, Users, FileText, Trash2, Clock, Building2, Upload, Loader2,
-  Pencil, UserPlus, Star,
+  Pencil, UserPlus, Star, ChevronRight, ChevronDown,
 } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/lib/formatters";
 import { Link, useRoute } from "wouter";
@@ -68,7 +68,7 @@ function parseTasksFromFile(content: string, filename: string): string[] {
   return content.split(/\r?\n/).map(l => l.replace(/^[-*•●◦▪▸▹►\d.)\]]+\s*/, "").trim()).filter(l => l.length > 0);
 }
 
-function ClientProjectTasks({ project }: { project: Project }) {
+function ProjectTasksExpanded({ project }: { project: Project }) {
   const [showForm, setShowForm] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -118,126 +118,123 @@ function ClientProjectTasks({ project }: { project: Project }) {
   const doneTasks = tasks.filter(t => t.status === "done");
 
   return (
-    <Card data-testid={`card-client-project-${project.id}`}>
-      <CardHeader className="pb-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Link href={`/projects/${project.id}`} className="text-sm font-medium hover:underline text-primary" data-testid={`link-client-project-${project.id}`}>
-              {project.name}
-            </Link>
-            <Badge variant="secondary" className={`text-xs ${getStatusColor(project.status || "pipeline")}`}>{project.status}</Badge>
-            <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
-          </div>
-          <div className="flex items-center gap-1">
-            <input
-              type="file"
-              accept=".txt,.csv,.json,.md"
-              className="hidden"
-              id={`upload-client-tasks-${project.id}`}
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                setUploading(true);
-                try {
-                  const content = await file.text();
-                  const parsed = parseTasksFromFile(content, file.name);
-                  if (parsed.length === 0) {
-                    toast({ title: "No tasks found", variant: "destructive" });
-                    setUploading(false); e.target.value = ""; return;
-                  }
-                  const res = await apiRequest("POST", "/api/tasks/bulk", { projectId: project.id, tasks: parsed });
-                  const result = await res.json();
-                  queryClient.invalidateQueries({ queryKey: ["/api/tasks", project.id] });
-                  queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
-                  queryClient.invalidateQueries({ queryKey: ["/api/today"] });
-                  toast({ title: `${result.count} tasks imported` });
-                } catch { toast({ title: "Upload failed", variant: "destructive" }); }
-                setUploading(false); e.target.value = "";
-              }}
-            />
-            <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" disabled={uploading}
-              onClick={() => document.getElementById(`upload-client-tasks-${project.id}`)?.click()}
-              data-testid={`button-upload-client-tasks-${project.id}`}
-            >
-              {uploading ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Upload className="w-3 h-3 mr-1" />}Upload
-            </Button>
-            <Button variant="ghost" size="sm" className="h-6 px-2 text-xs"
-              onClick={() => setShowForm(!showForm)}
-              data-testid={`button-add-client-task-${project.id}`}
-            >
-              <Plus className="w-3 h-3 mr-1" />Add Task
-            </Button>
+    <div className="space-y-3" data-testid={`project-tasks-expanded-${project.id}`}>
+      <div className="flex items-center justify-between">
+        <div>
+          {project.description && <p className="text-sm text-muted-foreground">{project.description}</p>}
+          <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 flex-wrap">
+            {project.budgetAmount && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatCurrency(project.budgetAmount)}</span>}
+            {project.monthlyBillingAmount && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatCurrency(project.monthlyBillingAmount)}/mo</span>}
+            {project.hourlyRate && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />${project.hourlyRate}/hr</span>}
+            <span className="flex items-center gap-1"><ListTodo className="w-3 h-3" />{openTasks.length} open{doneTasks.length > 0 && `, ${doneTasks.length} done`}</span>
           </div>
         </div>
-        {project.description && <p className="text-xs text-muted-foreground mt-1">{project.description}</p>}
-        <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 flex-wrap">
-          {project.budgetAmount && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatCurrency(project.budgetAmount)}</span>}
-          {project.monthlyBillingAmount && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatCurrency(project.monthlyBillingAmount)}/mo</span>}
-          {project.hourlyRate && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />${project.hourlyRate}/hr</span>}
-          <span className="flex items-center gap-1"><ListTodo className="w-3 h-3" />{openTasks.length} open{doneTasks.length > 0 && `, ${doneTasks.length} done`}</span>
+        <div className="flex items-center gap-1">
+          <input
+            type="file"
+            accept=".txt,.csv,.json,.md"
+            className="hidden"
+            id={`upload-client-tasks-${project.id}`}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              setUploading(true);
+              try {
+                const content = await file.text();
+                const parsed = parseTasksFromFile(content, file.name);
+                if (parsed.length === 0) {
+                  toast({ title: "No tasks found", variant: "destructive" });
+                  setUploading(false); e.target.value = ""; return;
+                }
+                const res = await apiRequest("POST", "/api/tasks/bulk", { projectId: project.id, tasks: parsed });
+                const result = await res.json();
+                queryClient.invalidateQueries({ queryKey: ["/api/tasks", project.id] });
+                queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+                queryClient.invalidateQueries({ queryKey: ["/api/today"] });
+                toast({ title: `${result.count} tasks imported` });
+              } catch { toast({ title: "Upload failed", variant: "destructive" }); }
+              setUploading(false); e.target.value = "";
+            }}
+          />
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={uploading}
+            onClick={() => document.getElementById(`upload-client-tasks-${project.id}`)?.click()}
+            data-testid={`button-upload-client-tasks-${project.id}`}
+          >
+            {uploading ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Upload className="w-3 h-3 mr-1" />}Upload
+          </Button>
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs"
+            onClick={() => setShowForm(!showForm)}
+            data-testid={`button-add-client-task-${project.id}`}
+          >
+            <Plus className="w-3 h-3 mr-1" />Add Task
+          </Button>
+          <Link href={`/projects/${project.id}`}>
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" data-testid={`link-client-project-${project.id}`}>
+              <FolderKanban className="w-3 h-3 mr-1" />Full View
+            </Button>
+          </Link>
         </div>
-      </CardHeader>
-      <CardContent className="pt-0 space-y-2">
-        {showForm && (
-          <div className="flex gap-2">
-            <Input placeholder="Task title..." value={taskTitle} onChange={e => setTaskTitle(e.target.value)}
-              className="h-7 text-xs" data-testid={`input-client-task-${project.id}`} autoFocus
-              onKeyDown={e => { if (e.key === "Enter" && taskTitle.trim()) createMutation.mutate(taskTitle.trim()); if (e.key === "Escape") setShowForm(false); }}
-            />
-            <Button size="sm" className="h-7 text-xs px-2" disabled={!taskTitle.trim() || createMutation.isPending}
-              onClick={() => createMutation.mutate(taskTitle.trim())} data-testid={`button-save-client-task-${project.id}`}
-            >Add</Button>
-          </div>
-        )}
+      </div>
 
-        {openTasks.length > 0 && (
-          <div className="space-y-0.5">
-            {openTasks.map(task => (
-              <div key={task.id} className="flex items-center gap-2 py-1 px-1 rounded hover:bg-muted/50" data-testid={`client-task-${task.id}`}>
-                <Checkbox checked={false} className="h-3.5 w-3.5"
-                  onCheckedChange={() => toggleMutation.mutate({ id: task.id, status: "done" })}
-                />
-                <span className="text-xs flex-1 truncate">{task.title}</span>
-                {task.priority && task.priority !== "medium" && (
-                  <Badge variant="secondary" className={`text-[10px] px-1 py-0 ${getPriorityColor(task.priority)}`}>{task.priority}</Badge>
-                )}
-                {task.dueDate && <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Calendar className="w-2.5 h-2.5" />{formatDate(task.dueDate)}</span>}
-                <Select value={task.status || "todo"} onValueChange={val => toggleMutation.mutate({ id: task.id, status: val })}>
-                  <SelectTrigger className="w-24 h-5 text-[10px]"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="todo">To Do</SelectItem>
-                    <SelectItem value="in-progress">In Progress</SelectItem>
-                    <SelectItem value="done">Done</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => deleteMutation.mutate(task.id)}>
-                  <Trash2 className="w-2.5 h-2.5" />
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
+      {showForm && (
+        <div className="flex gap-2">
+          <Input placeholder="Task title..." value={taskTitle} onChange={e => setTaskTitle(e.target.value)}
+            className="h-7 text-xs" data-testid={`input-client-task-${project.id}`} autoFocus
+            onKeyDown={e => { if (e.key === "Enter" && taskTitle.trim()) createMutation.mutate(taskTitle.trim()); if (e.key === "Escape") setShowForm(false); }}
+          />
+          <Button size="sm" className="h-7 text-xs px-2" disabled={!taskTitle.trim() || createMutation.isPending}
+            onClick={() => createMutation.mutate(taskTitle.trim())} data-testid={`button-save-client-task-${project.id}`}
+          >Add</Button>
+        </div>
+      )}
 
-        {doneTasks.length > 0 && (
-          <div className="border-t pt-1">
-            <p className="text-[10px] font-medium text-muted-foreground mb-1">Completed ({doneTasks.length})</p>
-            {doneTasks.slice(0, 3).map(task => (
-              <div key={task.id} className="flex items-center gap-2 py-0.5 px-1 opacity-50">
-                <Checkbox checked={true} className="h-3.5 w-3.5"
-                  onCheckedChange={() => toggleMutation.mutate({ id: task.id, status: "todo" })}
-                />
-                <span className="text-xs line-through flex-1">{task.title}</span>
-              </div>
-            ))}
-            {doneTasks.length > 3 && <p className="text-[10px] text-muted-foreground pl-5">+{doneTasks.length - 3} more</p>}
-          </div>
-        )}
+      {openTasks.length > 0 && (
+        <div className="space-y-0.5">
+          {openTasks.map(task => (
+            <div key={task.id} className="flex items-center gap-2 py-1 px-1 rounded hover:bg-muted/50" data-testid={`client-task-${task.id}`}>
+              <Checkbox checked={false} className="h-3.5 w-3.5"
+                onCheckedChange={() => toggleMutation.mutate({ id: task.id, status: "done" })}
+              />
+              <span className="text-xs flex-1 truncate">{task.title}</span>
+              {task.priority && task.priority !== "medium" && (
+                <Badge variant="secondary" className={`text-[10px] px-1 py-0 ${getPriorityColor(task.priority)}`}>{task.priority}</Badge>
+              )}
+              {task.dueDate && <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><Calendar className="w-2.5 h-2.5" />{formatDate(task.dueDate)}</span>}
+              <Select value={task.status || "todo"} onValueChange={val => toggleMutation.mutate({ id: task.id, status: val })}>
+                <SelectTrigger className="w-24 h-5 text-[10px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todo">To Do</SelectItem>
+                  <SelectItem value="in-progress">In Progress</SelectItem>
+                  <SelectItem value="done">Done</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => deleteMutation.mutate(task.id)}>
+                <Trash2 className="w-2.5 h-2.5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
 
-        {openTasks.length === 0 && doneTasks.length === 0 && !showForm && (
-          <p className="text-xs text-muted-foreground text-center py-2">No tasks yet</p>
-        )}
-      </CardContent>
-    </Card>
+      {doneTasks.length > 0 && (
+        <div className="border-t pt-1">
+          <p className="text-[10px] font-medium text-muted-foreground mb-1">Completed ({doneTasks.length})</p>
+          {doneTasks.slice(0, 3).map(task => (
+            <div key={task.id} className="flex items-center gap-2 py-0.5 px-1 opacity-50">
+              <Checkbox checked={true} className="h-3.5 w-3.5"
+                onCheckedChange={() => toggleMutation.mutate({ id: task.id, status: "todo" })}
+              />
+              <span className="text-xs line-through flex-1">{task.title}</span>
+            </div>
+          ))}
+          {doneTasks.length > 3 && <p className="text-[10px] text-muted-foreground pl-5">+{doneTasks.length - 3} more</p>}
+        </div>
+      )}
+
+      {openTasks.length === 0 && doneTasks.length === 0 && !showForm && (
+        <p className="text-xs text-muted-foreground text-center py-2">No tasks yet</p>
+      )}
+    </div>
   );
 }
 
@@ -553,6 +550,7 @@ export default function ClientDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [addContactOpen, setAddContactOpen] = useState(false);
   const [editContact, setEditContact] = useState<Contact | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
 
   const { data: client, isLoading } = useQuery<Client>({
     queryKey: ["/api/clients", clientId],
@@ -676,11 +674,37 @@ export default function ClientDetail() {
               </CardContent>
             </Card>
           ) : (
-            <div className="space-y-3">
-              {clientProjects.map(project => (
-                <ClientProjectTasks key={project.id} project={project} />
-              ))}
-            </div>
+            <Card>
+              <CardContent className="p-0">
+                {clientProjects.map((project, idx) => {
+                  const isSelected = selectedProjectId === project.id;
+                  return (
+                    <div key={project.id} className={idx < clientProjects.length - 1 ? "border-b" : ""}>
+                      <button
+                        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 transition-colors"
+                        onClick={() => setSelectedProjectId(isSelected ? null : project.id)}
+                        data-testid={`button-select-project-${project.id}`}
+                      >
+                        {isSelected ? (
+                          <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                        )}
+                        <FolderKanban className="w-4 h-4 text-primary shrink-0" />
+                        <span className="text-sm font-medium flex-1">{project.name}</span>
+                        <Badge variant="secondary" className={`text-xs ${getStatusColor(project.status || "pipeline")}`}>{project.status}</Badge>
+                        <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
+                      </button>
+                      {isSelected && (
+                        <div className="px-4 pb-4 pt-1 border-t bg-muted/20">
+                          <ProjectTasksExpanded project={project} />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
           )}
         </div>
 
