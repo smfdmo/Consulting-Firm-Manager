@@ -68,11 +68,35 @@ async function ensureProjects() {
   }
 }
 
+const clientNumberMap: Record<string, string> = {
+  "AP Triton": "25-001",
+  "FDAC": "25-002",
+  "CSFA": "25-003",
+  "Tribal Fire": "25-004",
+  "Folsom": "25-005",
+  "Placer County": "26-001",
+  "Linda Fire District": "26-002",
+  "Sacramento Fire Department": "26-003",
+  "Cameron Park": "26-004",
+};
+
+async function ensureClientNumbers() {
+  const allClients = await db.select().from(clients);
+  for (const c of allClients) {
+    const expected = clientNumberMap[c.name];
+    if (expected && c.clientNumber !== expected) {
+      await db.update(clients).set({ clientNumber: expected }).where(eq(clients.id, c.id));
+      console.log(`Set client number for ${c.name}: ${expected}`);
+    }
+  }
+}
+
 export async function seedDatabase() {
   const existingClients = await db.select().from(clients);
   if (existingClients.length > 0) {
     const hasRealClients = existingClients.some(c => c.name === "AP Triton" || c.name === "Cameron Park" || c.name === "FDAC");
     if (hasRealClients) {
+      await ensureClientNumbers();
       await ensureProjects();
       return;
     }
