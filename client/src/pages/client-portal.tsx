@@ -3,7 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FolderKanban, FileText, CreditCard, Users, DollarSign, AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { FolderKanban, FileText, CreditCard, Users, DollarSign, AlertCircle, Eye, ArrowLeft } from "lucide-react";
 import spsLogo from "@assets/fulllogo_transparent_nobuffer_copy_1772211201266.png";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/formatters";
 import { useRoute } from "wouter";
@@ -21,40 +22,23 @@ function PortalSkeleton() {
   );
 }
 
-export default function ClientPortal() {
-  const [, params] = useRoute("/portal/:token");
-  const token = params?.token;
-
-  const { data, isLoading, isError } = useQuery<any>({
-    queryKey: ["/api/portal", token],
-    queryFn: async () => {
-      const res = await fetch(`/api/portal/${token}`);
-      if (!res.ok) throw new Error("Invalid portal link");
-      return res.json();
-    },
-    enabled: !!token,
-  });
-
-  if (isLoading) return <PortalSkeleton />;
-
-  if (isError || !data) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="max-w-md w-full">
-          <CardContent className="p-8 text-center">
-            <AlertCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h2 className="text-xl font-semibold mb-2" data-testid="text-portal-error">Portal Unavailable</h2>
-            <p className="text-muted-foreground">This portal link is invalid or has been revoked. Please contact your account manager for a new link.</p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
+function PortalContent({ data, isViewingAs, onExitViewAs }: { data: any; isViewingAs?: boolean; onExitViewAs?: () => void }) {
   const { client, projects, invoices: clientInvoices, payments, contacts, summary } = data;
 
   return (
     <div className="min-h-screen bg-background">
+      {isViewingAs && (
+        <div className="bg-amber-500/10 border-b border-amber-500/30 px-6 py-2 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+            <Eye className="w-4 h-4" />
+            <span>Viewing client portal as <strong>{client.name}</strong></span>
+          </div>
+          <Button variant="outline" size="sm" onClick={onExitViewAs} className="h-7 text-xs" data-testid="button-exit-client-view">
+            <ArrowLeft className="w-3.5 h-3.5 mr-1" />Back to Admin
+          </Button>
+        </div>
+      )}
+
       <header className="border-b bg-card">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center gap-3">
           <img src={spsLogo} alt="SPS" className="h-9 object-contain" data-testid="img-portal-logo" />
@@ -247,4 +231,63 @@ export default function ClientPortal() {
       </div>
     </div>
   );
+}
+
+export function ClientPortalPreview({ clientId, onExit }: { clientId: number; onExit: () => void }) {
+  const { data, isLoading, isError } = useQuery<any>({
+    queryKey: ["/api/portal/preview", clientId],
+    staleTime: 0,
+  });
+
+  if (isLoading) return <PortalSkeleton />;
+
+  if (isError || !data) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Card className="max-w-md w-full">
+          <CardContent className="p-8 text-center">
+            <AlertCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+            <h2 className="text-xl font-semibold mb-2">Portal Data Unavailable</h2>
+            <p className="text-muted-foreground mb-4">Could not load portal data for this client.</p>
+            <Button variant="outline" onClick={onExit}>Back to Admin</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return <PortalContent data={data} isViewingAs onExitViewAs={onExit} />;
+}
+
+export default function ClientPortal() {
+  const [, params] = useRoute("/portal/:token");
+  const token = params?.token;
+
+  const { data, isLoading, isError } = useQuery<any>({
+    queryKey: ["/api/portal", token],
+    queryFn: async () => {
+      const res = await fetch(`/api/portal/${token}`);
+      if (!res.ok) throw new Error("Invalid portal link");
+      return res.json();
+    },
+    enabled: !!token,
+  });
+
+  if (isLoading) return <PortalSkeleton />;
+
+  if (isError || !data) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Card className="max-w-md w-full">
+          <CardContent className="p-8 text-center">
+            <AlertCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+            <h2 className="text-xl font-semibold mb-2" data-testid="text-portal-error">Portal Unavailable</h2>
+            <p className="text-muted-foreground">This portal link is invalid or has been revoked. Please contact your account manager for a new link.</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return <PortalContent data={data} />;
 }

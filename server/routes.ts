@@ -75,6 +75,14 @@ export async function registerRoutes(
   });
 
   // Client Portal
+  app.get("/api/portal/preview/:clientId", requireAuth, async (req, res) => {
+    const user = req.user as any;
+    if (user.role !== "admin") return res.status(403).json({ message: "Admin access required" });
+    const data = await storage.getPortalData(Number(req.params.clientId));
+    if (!data) return res.status(404).json({ message: "Client not found" });
+    res.json(data);
+  });
+
   app.get("/api/portal/:token", async (req, res) => {
     const client = await storage.getClientByPortalToken(req.params.token);
     if (!client) return res.status(404).json({ message: "Invalid portal link" });

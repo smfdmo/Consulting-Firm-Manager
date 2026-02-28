@@ -18,7 +18,7 @@ import Invoices from "@/pages/invoices";
 import Payments from "@/pages/payments";
 import Associates from "@/pages/associates";
 import AssociateInvoicesPage from "@/pages/associate-invoices";
-import ClientPortal from "@/pages/client-portal";
+import ClientPortal, { ClientPortalPreview } from "@/pages/client-portal";
 import ProjectDetail from "@/pages/project-detail";
 import ClientDetail from "@/pages/client-detail";
 import Login from "@/pages/login";
@@ -28,11 +28,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 type ViewAsContextType = {
   viewAsAssociateId: number | null;
   setViewAsAssociateId: (id: number | null) => void;
+  viewAsClientId: number | null;
+  setViewAsClientId: (id: number | null) => void;
 };
 
 export const ViewAsContext = createContext<ViewAsContextType>({
   viewAsAssociateId: null,
   setViewAsAssociateId: () => {},
+  viewAsClientId: null,
+  setViewAsClientId: () => {},
 });
 
 export function useViewAs() {
@@ -85,8 +89,9 @@ function AdminLayout() {
 
 function AuthenticatedApp({ user }: { user: any }) {
   const [viewAsAssociateId, setViewAsAssociateId] = useState<number | null>(null);
+  const [viewAsClientId, setViewAsClientId] = useState<number | null>(null);
 
-  function handleSetViewAs(id: number | null) {
+  function handleSetViewAsAssociate(id: number | null) {
     if (id !== null) {
       queryClient.invalidateQueries({ queryKey: ["/api/associates", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
@@ -96,21 +101,43 @@ function AuthenticatedApp({ user }: { user: any }) {
     setViewAsAssociateId(id);
   }
 
+  function handleSetViewAsClient(id: number | null) {
+    if (id !== null) {
+      queryClient.invalidateQueries({ queryKey: ["/api/portal/preview", id] });
+    }
+    setViewAsClientId(id);
+  }
+
+  const contextValue = {
+    viewAsAssociateId,
+    setViewAsAssociateId: handleSetViewAsAssociate,
+    viewAsClientId,
+    setViewAsClientId: handleSetViewAsClient,
+  };
+
   if (user.role === "associate") {
     return <AssociatePortal user={user} />;
+  }
+
+  if (viewAsClientId !== null) {
+    return (
+      <ViewAsContext.Provider value={contextValue}>
+        <ClientPortalPreview clientId={viewAsClientId} onExit={() => handleSetViewAsClient(null)} />
+      </ViewAsContext.Provider>
+    );
   }
 
   if (viewAsAssociateId !== null) {
     const fakeUser = { ...user, associateId: viewAsAssociateId, role: "associate" };
     return (
-      <ViewAsContext.Provider value={{ viewAsAssociateId, setViewAsAssociateId: handleSetViewAs }}>
-        <AssociatePortal user={fakeUser} onExitViewAs={() => handleSetViewAs(null)} />
+      <ViewAsContext.Provider value={contextValue}>
+        <AssociatePortal user={fakeUser} onExitViewAs={() => handleSetViewAsAssociate(null)} />
       </ViewAsContext.Provider>
     );
   }
 
   return (
-    <ViewAsContext.Provider value={{ viewAsAssociateId, setViewAsAssociateId: handleSetViewAs }}>
+    <ViewAsContext.Provider value={contextValue}>
       <AdminLayout />
     </ViewAsContext.Provider>
   );

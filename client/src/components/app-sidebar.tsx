@@ -23,7 +23,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useQuery } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useViewAs } from "@/App";
-import type { Associate } from "@shared/schema";
+import type { Associate, Client } from "@shared/schema";
 import spsLogo from "@assets/fulllogo_transparent_nobuffer_copy_1772211201266.png";
 import {
   Sidebar,
@@ -120,13 +120,16 @@ const billingItems = [
 ];
 
 function ViewAsSelector() {
-  const { setViewAsAssociateId } = useViewAs();
+  const { setViewAsAssociateId, setViewAsClientId } = useViewAs();
   const { data: associates = [] } = useQuery<Associate[]>({
     queryKey: ["/api/associates"],
   });
+  const { data: clients = [] } = useQuery<Client[]>({
+    queryKey: ["/api/clients"],
+  });
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-2">
       <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Eye className="w-3 h-3" />View As
       </label>
@@ -134,12 +137,26 @@ function ViewAsSelector() {
         onValueChange={(val) => setViewAsAssociateId(Number(val))}
       >
         <SelectTrigger className="h-8 text-xs" data-testid="select-view-as">
-          <SelectValue placeholder="Select associate..." />
+          <SelectValue placeholder="Associate portal..." />
         </SelectTrigger>
         <SelectContent>
           {associates.map((a) => (
             <SelectItem key={a.id} value={String(a.id)} data-testid={`view-as-${a.id}`}>
               {a.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        onValueChange={(val) => setViewAsClientId(Number(val))}
+      >
+        <SelectTrigger className="h-8 text-xs" data-testid="select-view-as-client">
+          <SelectValue placeholder="Client portal..." />
+        </SelectTrigger>
+        <SelectContent>
+          {clients.map((c) => (
+            <SelectItem key={c.id} value={String(c.id)} data-testid={`view-as-client-${c.id}`}>
+              {c.name}
             </SelectItem>
           ))}
         </SelectContent>
