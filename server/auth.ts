@@ -32,7 +32,6 @@ export function setupAuth(app: Express) {
     session({
       store: new PgStore({
         conString: process.env.DATABASE_URL,
-        createTableIfMissing: true,
         tableName: "session",
       }),
       secret: process.env.SESSION_SECRET || "cfm-session-secret-dev",
