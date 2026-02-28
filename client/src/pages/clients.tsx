@@ -1537,10 +1537,16 @@ export default function Clients() {
     toast({ title: "Portal link copied to clipboard" });
   }
 
-  const filtered = clients.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase()) ||
-    (c.clientNumber || "").toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = clients
+    .filter(c =>
+      c.name.toLowerCase().includes(search.toLowerCase()) ||
+      (c.clientNumber || "").toLowerCase().includes(search.toLowerCase())
+    )
+    .sort((a, b) => {
+      const aNum = a.clientNumber || "zz-999";
+      const bNum = b.clientNumber || "zz-999";
+      return aNum.localeCompare(bNum);
+    });
 
   if (isLoading) {
     return (
