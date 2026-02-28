@@ -129,34 +129,39 @@ export function setupAuth(app: Express) {
 }
 
 export async function seedUsers() {
-  const existingUsers = await db.select().from(users);
-  if (existingUsers.length > 0) return;
-
   const allAssociates = await db.select().from(associates);
   if (allAssociates.length === 0) return;
 
   const hashPw = hashPassword("sps@2025");
+  const existingUsers = await db.select().from(users);
 
-  const userRecords = allAssociates.map((a) => {
-    const nameParts = a.name.split(" ");
-    const firstName = nameParts[0] || "";
-    const lastName = nameParts[nameParts.length - 1] || "";
-    const username = (firstName[0] + lastName).toLowerCase();
-    const isOwner = a.role === "Owner";
+  if (existingUsers.length === 0) {
+    for (const a of allAssociates) {
+      const nameParts = a.name.split(" ");
+      const firstName = nameParts[0] || "";
+      const lastName = nameParts[nameParts.length - 1] || "";
+      const username = (firstName[0] + lastName).toLowerCase();
+      const isOwner = a.role === "Owner";
 
-    return {
-      username,
-      password: hashPw,
-      associateId: a.id,
-      role: isOwner ? "admin" : "associate",
-      email: a.email || null,
-    };
-  });
-
-  for (const record of userRecords) {
-    await db.insert(users).values(record).onConflictDoNothing();
+      await db.insert(users).values({
+        username,
+        password: hashPw,
+        associateId: a.id,
+        role: isOwner ? "admin" : "associate",
+        email: a.email || null,
+      }).onConflictDoNothing();
+    }
+    console.log(`Seeded user accounts`);
   }
-  console.log(`Seeded user accounts (skipped existing)`);
+
+  for (const a of allAssociates) {
+    const expectedRole = a.role === "Owner" ? "admin" : "associate";
+    const userForAssociate = existingUsers.find(u => u.associateId === a.id);
+    if (userForAssociate && userForAssociate.role !== expectedRole) {
+      await db.update(users).set({ role: expectedRole }).where(eq(users.id, userForAssociate.id));
+      console.log(`Fixed role for user ${userForAssociate.username} to ${expectedRole}`);
+    }
+  }
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
