@@ -140,26 +140,50 @@ export async function seedUsers() {
       const nameParts = a.name.split(" ");
       const firstName = nameParts[0] || "";
       const lastName = nameParts[nameParts.length - 1] || "";
-      const username = (firstName[0] + lastName).toLowerCase();
       const isOwner = a.role === "Owner";
 
-      await db.insert(users).values({
-        username,
-        password: hashPw,
-        associateId: a.id,
-        role: isOwner ? "admin" : "associate",
-        email: a.email || null,
-      }).onConflictDoNothing();
+      if (isOwner) {
+        const adminUsername = (firstName[0] + lastName).toLowerCase();
+        const assocUsername = (firstName.slice(0, 2) + lastName).toLowerCase();
+        await db.insert(users).values({
+          username: adminUsername,
+          password: hashPw,
+          associateId: a.id,
+          role: "admin",
+          email: a.email || null,
+        }).onConflictDoNothing();
+        await db.insert(users).values({
+          username: assocUsername,
+          password: hashPw,
+          associateId: a.id,
+          role: "associate",
+          email: a.email || null,
+        }).onConflictDoNothing();
+      } else {
+        const username = (firstName[0] + lastName).toLowerCase();
+        await db.insert(users).values({
+          username,
+          password: hashPw,
+          associateId: a.id,
+          role: "associate",
+          email: a.email || null,
+        }).onConflictDoNothing();
+      }
     }
     console.log(`Seeded user accounts`);
   }
 
   for (const a of allAssociates) {
-    const expectedRole = a.role === "Owner" ? "admin" : "associate";
-    const userForAssociate = existingUsers.find(u => u.associateId === a.id);
-    if (userForAssociate && userForAssociate.role !== expectedRole) {
-      await db.update(users).set({ role: expectedRole }).where(eq(users.id, userForAssociate.id));
-      console.log(`Fixed role for user ${userForAssociate.username} to ${expectedRole}`);
+    if (a.role === "Owner") {
+      const nameParts = a.name.split(" ");
+      const firstName = nameParts[0] || "";
+      const lastName = nameParts[nameParts.length - 1] || "";
+      const adminUsername = (firstName[0] + lastName).toLowerCase();
+      const adminUser = existingUsers.find(u => u.username === adminUsername);
+      if (adminUser && adminUser.role !== "admin") {
+        await db.update(users).set({ role: "admin" }).where(eq(users.id, adminUser.id));
+        console.log(`Fixed role for ${adminUsername} to admin`);
+      }
     }
   }
 }
