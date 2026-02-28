@@ -1,6 +1,7 @@
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
 import { db } from "./db";
 import { users, associates } from "@shared/schema";
 import { eq } from "drizzle-orm";
@@ -25,8 +26,15 @@ export function generatePassword(): string {
 }
 
 export function setupAuth(app: Express) {
+  const PgStore = connectPgSimple(session);
+
   app.use(
     session({
+      store: new PgStore({
+        conString: process.env.DATABASE_URL,
+        createTableIfMissing: true,
+        tableName: "session",
+      }),
       secret: process.env.SESSION_SECRET || "cfm-session-secret-dev",
       resave: false,
       saveUninitialized: false,
@@ -146,8 +154,10 @@ export async function seedUsers() {
     };
   });
 
-  await db.insert(users).values(userRecords);
-  console.log(`Seeded ${userRecords.length} user accounts`);
+  for (const record of userRecords) {
+    await db.insert(users).values(record).onConflictDoNothing();
+  }
+  console.log(`Seeded user accounts (skipped existing)`);
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
