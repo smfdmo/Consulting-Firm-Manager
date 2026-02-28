@@ -543,12 +543,142 @@ function DetailContactForm({ clientId, contact, onSuccess }: { clientId: number;
   );
 }
 
+const newProjectSchema = z.object({
+  name: z.string().min(1, "Project name is required"),
+  description: z.string().optional().default(""),
+  contractType: z.string().default("fixed"),
+  billingMethod: z.string().default("fixed"),
+  budgetAmount: z.string().optional().default(""),
+  status: z.string().default("active"),
+});
+
+type NewProjectValues = z.infer<typeof newProjectSchema>;
+
+function NewProjectForm({ clientId, onSuccess }: { clientId: number; onSuccess: () => void }) {
+  const { toast } = useToast();
+
+  const form = useForm<NewProjectValues>({
+    resolver: zodResolver(newProjectSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      contractType: "fixed",
+      billingMethod: "fixed",
+      budgetAmount: "",
+      status: "active",
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/projects", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      onSuccess();
+      toast({ title: "Project created" });
+    },
+  });
+
+  function onSubmit(values: NewProjectValues) {
+    createMutation.mutate({
+      name: values.name,
+      clientId,
+      description: values.description || null,
+      contractType: values.contractType,
+      billingMethod: values.billingMethod,
+      budgetAmount: values.budgetAmount || null,
+      status: values.status,
+    });
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField control={form.control} name="name" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Project Name</FormLabel>
+            <FormControl><Input {...field} placeholder="e.g., Vallejo Casino Project" data-testid="input-new-project-name" /></FormControl>
+            <FormMessage />
+          </FormItem>
+        )} />
+        <FormField control={form.control} name="description" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Description</FormLabel>
+            <FormControl><Textarea {...field} placeholder="Brief project description..." data-testid="input-new-project-description" /></FormControl>
+          </FormItem>
+        )} />
+        <div className="grid grid-cols-2 gap-3">
+          <FormField control={form.control} name="contractType" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Contract Type</FormLabel>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-new-project-contract"><SelectValue /></SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="fixed">Fixed</SelectItem>
+                  <SelectItem value="time_materials">Time & Materials</SelectItem>
+                  <SelectItem value="retainer">Retainer</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormItem>
+          )} />
+          <FormField control={form.control} name="billingMethod" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Billing Method</FormLabel>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-new-project-billing"><SelectValue /></SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="fixed">Fixed Invoice</SelectItem>
+                  <SelectItem value="time_materials">Time & Materials</SelectItem>
+                  <SelectItem value="percentage_progress">% Progress</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormItem>
+          )} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField control={form.control} name="budgetAmount" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Budget Amount</FormLabel>
+              <FormControl><Input {...field} placeholder="0.00" data-testid="input-new-project-budget" /></FormControl>
+            </FormItem>
+          )} />
+          <FormField control={form.control} name="status" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Status</FormLabel>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-new-project-status"><SelectValue /></SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="pipeline">Pipeline</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="on-hold">On Hold</SelectItem>
+                  <SelectItem value="completed">Completed</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormItem>
+          )} />
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="submit" disabled={createMutation.isPending} data-testid="button-save-new-project">
+            Create Project
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
+
 export default function ClientDetail() {
   const [, params] = useRoute("/clients/:id");
   const clientId = Number(params?.id);
   const { toast } = useToast();
   const [editOpen, setEditOpen] = useState(false);
   const [addContactOpen, setAddContactOpen] = useState(false);
+  const [addProjectOpen, setAddProjectOpen] = useState(false);
   const [editContact, setEditContact] = useState<Contact | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
 
@@ -664,6 +794,17 @@ export default function ClientDetail() {
               Projects
               <Badge variant="secondary">{clientProjects.length}</Badge>
             </h2>
+            <Dialog open={addProjectOpen} onOpenChange={setAddProjectOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" className="gap-1.5" data-testid="button-new-project">
+                  <Plus className="w-3.5 h-3.5" />New Project
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-md">
+                <DialogHeader><DialogTitle>New Project</DialogTitle></DialogHeader>
+                <NewProjectForm clientId={clientId} onSuccess={() => setAddProjectOpen(false)} />
+              </DialogContent>
+            </Dialog>
           </div>
 
           {clientProjects.length === 0 ? (
