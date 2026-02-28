@@ -45,6 +45,7 @@ const clientLogos: Record<string, string> = {
 };
 
 const clientFormSchema = z.object({
+  clientNumber: z.string().optional().default(""),
   name: z.string().min(1, "Name is required"),
   contactName: z.string().optional().default(""),
   contactTitle: z.string().optional().default(""),
@@ -278,6 +279,7 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
   const form = useForm<ClientFormValues>({
     resolver: zodResolver(clientFormSchema),
     defaultValues: {
+      clientNumber: client?.clientNumber || "",
       name: client?.name || "",
       contactName: client?.contactName || "",
       contactTitle: client?.contactTitle || "",
@@ -315,6 +317,7 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
   function onSubmit(values: ClientFormValues) {
     const data = {
       ...values,
+      clientNumber: values.clientNumber || null,
       contactName: values.contactName || null,
       contactTitle: values.contactTitle || null,
       contactEmail: values.contactEmail || null,
@@ -334,13 +337,23 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
         <div className="space-y-1">
           <h3 className="text-sm font-medium text-muted-foreground">Company Information</h3>
           <div className="border rounded-lg p-3 space-y-3">
-            <FormField control={form.control} name="name" render={({ field }) => (
-              <FormItem>
-                <FormLabel>Company Name</FormLabel>
-                <FormControl><Input {...field} data-testid="input-client-name" /></FormControl>
-                <FormMessage />
-              </FormItem>
-            )} />
+            <div className="grid grid-cols-3 gap-3">
+              <FormField control={form.control} name="clientNumber" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Client #</FormLabel>
+                  <FormControl><Input {...field} placeholder="25-001" data-testid="input-client-number" /></FormControl>
+                </FormItem>
+              )} />
+              <div className="col-span-2">
+                <FormField control={form.control} name="name" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Company Name</FormLabel>
+                    <FormControl><Input {...field} data-testid="input-client-name" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              </div>
+            </div>
             <FormField control={form.control} name="address" render={({ field }) => (
               <FormItem>
                 <FormLabel>Address</FormLabel>
@@ -1525,7 +1538,8 @@ export default function Clients() {
   }
 
   const filtered = clients.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase())
+    c.name.toLowerCase().includes(search.toLowerCase()) ||
+    (c.clientNumber || "").toLowerCase().includes(search.toLowerCase())
   );
 
   if (isLoading) {
@@ -1602,6 +1616,7 @@ export default function Clients() {
                       )}
                       <div className="min-w-0">
                         <CardTitle className="text-base font-semibold truncate text-primary" data-testid={`text-client-name-${client.id}`}>
+                          {client.clientNumber && <span className="text-muted-foreground font-normal mr-1.5">{client.clientNumber}</span>}
                           {client.name}
                         </CardTitle>
                         <Badge variant="secondary" className={`mt-1 text-xs ${getStatusColor(client.contractStatus || "prospect")}`}>

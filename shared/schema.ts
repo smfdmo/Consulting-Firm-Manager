@@ -30,6 +30,7 @@ export type BillingMethod = (typeof billingMethodEnum)[number];
 
 export const clients = pgTable("clients", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  clientNumber: text("client_number"),
   name: text("name").notNull(),
   contactName: text("contact_name"),
   contactTitle: text("contact_title"),

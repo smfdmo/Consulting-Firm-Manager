@@ -242,6 +242,7 @@ function ClientProjectTasks({ project }: { project: Project }) {
 }
 
 const clientFormSchema = z.object({
+  clientNumber: z.string().optional().default(""),
   name: z.string().min(1, "Name is required"),
   contactName: z.string().optional().default(""),
   contactTitle: z.string().optional().default(""),
@@ -264,6 +265,7 @@ function EditClientForm({ client, onSuccess }: { client: Client; onSuccess: () =
   const form = useForm<ClientFormValues>({
     resolver: zodResolver(clientFormSchema),
     defaultValues: {
+      clientNumber: client.clientNumber || "",
       name: client.name || "",
       contactName: client.contactName || "",
       contactTitle: client.contactTitle || "",
@@ -292,6 +294,7 @@ function EditClientForm({ client, onSuccess }: { client: Client; onSuccess: () =
   function onSubmit(values: ClientFormValues) {
     const data = {
       ...values,
+      clientNumber: values.clientNumber || null,
       contactName: values.contactName || null,
       contactTitle: values.contactTitle || null,
       contactEmail: values.contactEmail || null,
@@ -307,13 +310,23 @@ function EditClientForm({ client, onSuccess }: { client: Client; onSuccess: () =
         <div className="space-y-1">
           <h3 className="text-sm font-medium text-muted-foreground">Company Information</h3>
           <div className="border rounded-lg p-3 space-y-3">
-            <FormField control={form.control} name="name" render={({ field }) => (
-              <FormItem>
-                <FormLabel>Company Name</FormLabel>
-                <FormControl><Input {...field} data-testid="input-edit-client-name" /></FormControl>
-                <FormMessage />
-              </FormItem>
-            )} />
+            <div className="grid grid-cols-3 gap-3">
+              <FormField control={form.control} name="clientNumber" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Client #</FormLabel>
+                  <FormControl><Input {...field} placeholder="25-001" data-testid="input-edit-client-number" /></FormControl>
+                </FormItem>
+              )} />
+              <div className="col-span-2">
+                <FormField control={form.control} name="name" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Company Name</FormLabel>
+                    <FormControl><Input {...field} data-testid="input-edit-client-name" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              </div>
+            </div>
             <FormField control={form.control} name="address" render={({ field }) => (
               <FormItem>
                 <FormLabel>Address</FormLabel>
@@ -615,6 +628,7 @@ export default function ClientDetail() {
             )}
             <div>
               <div className="flex items-center gap-3">
+                {client.clientNumber && <span className="text-lg text-muted-foreground" data-testid="text-client-number">{client.clientNumber}</span>}
                 <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-client-detail-name">{client.name}</h1>
                 <Badge variant="secondary" className={getStatusColor(client.contractStatus || "prospect")}>{client.contractStatus}</Badge>
               </div>
