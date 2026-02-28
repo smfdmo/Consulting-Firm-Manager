@@ -1,12 +1,81 @@
 import { db } from "./db";
-import { clients, associates, projects } from "@shared/schema";
-import { sql } from "drizzle-orm";
+import { clients, associates, projects, tasks } from "@shared/schema";
+import { sql, eq } from "drizzle-orm";
+
+async function ensureProjects() {
+  const apTriton = (await db.select().from(clients).where(eq(clients.name, "AP Triton")))[0];
+  if (!apTriton) return;
+
+  const existingProjects = await db.select().from(projects).where(eq(projects.clientId, apTriton.id));
+  const projectNames = existingProjects.map(p => p.name);
+
+  const projectsToSeed = [
+    {
+      name: "Vallejo Casino Project",
+      clientId: apTriton.id,
+      status: "active",
+      contractType: "fixed",
+      budgetAmount: "2025.00",
+      billingMethod: "percentage_progress",
+      description: "Fire service impact analysis for Vallejo Casino development",
+      tasks: [
+        "Site Visit(s) (if applicable)",
+        "Project Initiation",
+        "Project Team Meetings",
+        "Team Revisions after Technical Review",
+        "Evaluate Emergency Access and Egress Routes",
+        "Fire Department Capacity and Deployment Analysis",
+        "Infrastructure and Water Supply Review",
+        "Wildfire Risk Mitigation and Vegetation Management",
+        "Regulatory Compliance and Design Review",
+        "Integration with Community Risk Assessment-Standards of Cover Deployment",
+        "Mutual Aid and Staffing Impact",
+      ],
+    },
+    {
+      name: "Vallejo CRA-SOC-SP",
+      clientId: apTriton.id,
+      status: "active",
+      contractType: "fixed",
+      budgetAmount: "5051.00",
+      billingMethod: "percentage_progress",
+      description: "Community Risk Assessment - Standards of Cover - Strategic Plan for City of Vallejo",
+      tasks: [
+        "Site Visit(s) (if applicable)",
+        "Task 1-A: Project Initiation",
+        "Task 1-B: Acquisition of Data & Information",
+        "Task 1-C: Stakeholder Input & Field Work (office hours only)",
+        "Project Team Meetings (15 min., every other week)",
+        "Component A: General Summary of the Community & Constituents",
+        "Component B: Analysis & Summary of Services Provided",
+        "Staffing",
+        "Special Operations",
+        "Review of performance goals, objectives, and measures",
+        "Component H: Conclusions, & Recommendations",
+        "Team Revisions after Technical Review",
+      ],
+    },
+  ];
+
+  for (const p of projectsToSeed) {
+    if (projectNames.includes(p.name)) continue;
+    const { tasks: taskList, ...projectData } = p;
+    const [created] = await db.insert(projects).values(projectData).returning();
+    if (created && taskList.length > 0) {
+      await db.insert(tasks).values(taskList.map(t => ({ projectId: created.id, title: t, status: "todo" })));
+    }
+    console.log(`Created project: ${p.name} with ${taskList.length} tasks`);
+  }
+}
 
 export async function seedDatabase() {
   const existingClients = await db.select().from(clients);
   if (existingClients.length > 0) {
     const hasRealClients = existingClients.some(c => c.name === "AP Triton" || c.name === "Cameron Park" || c.name === "FDAC");
-    if (hasRealClients) return;
+    if (hasRealClients) {
+      await ensureProjects();
+      return;
+    }
 
     console.log("Clearing sample data and reseeding with real clients...");
     await db.execute(sql`DELETE FROM invoice_line_items`);
