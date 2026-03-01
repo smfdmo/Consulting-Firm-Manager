@@ -1,0 +1,53 @@
+Excellent choice. Here is a clear build directive you can provide to begin development:
+
+⸻
+
+We are expanding the existing Consulting Firm Management Platform into a unified, modular planning system. The platform will remain a single application with shared authentication, client database, billing engine, and project management framework. We will add two integrated functional modules: Strategic Planning and Standards of Cover.
+
+The system must be architected with a modular structure. All modules will leverage shared core services including Clients, Projects, Contracts, Milestones, Billing, Templates, Document Generation, and Percentage Based Progress Invoicing. No duplicate databases or separate authentication environments are permitted.
+
+Phase 1: Strategic Planning Module
+
+The Strategic Planning module will function as a structured planning engine tied directly to a client record and active project. It must support:
+
+• SWOT analysis builder
+• Stakeholder input capture and categorization
+• Mission, Vision, and Values development tools
+• Goal and Objective hierarchy builder
+• Implementation matrix with timelines, responsible parties, and cost estimates
+• Performance metric and KPI tracking
+• Capital improvement alignment
+• Financial impact modeling integration
+• Narrative section auto generation using structured inputs
+
+All planning data must be stored relationally and tied to the client and project. The module must integrate with billing milestones so progress invoicing can reflect completion percentages tied to planning phases. The system must generate export ready documents in Word and PDF format using a structured template engine.
+
+Phase 2: Standards of Cover Module
+
+The Standards of Cover module will be built on the same planning engine framework and must integrate directly with client demographics, staffing data, apparatus inventory, financial models, and GIS capable data inputs.
+
+It must support:
+
+• Risk assessment modeling
+• Community profile and growth projections
+• Call volume and workload analytics
+• Deployment and response time analysis
+• Compliance benchmarking against NFPA standards
+• Staffing scenario modeling with cost projections
+• Station location analysis support fields
+• Capital and apparatus forecasting
+• Narrative generation aligned with SOC structure
+
+All analytical outputs must tie to project milestones and billing triggers. Scenario modeling must be stored in a way that allows comparison across multiple staffing or deployment configurations.
+
+Core Architectural Requirements
+
+• Single shared database
+• Modular service architecture
+• Role based permissions
+• API ready internal structure for future external commercialization
+• Reusable document assembly engine for both modules
+• Immutable invoice snapshots tied to percentage based progress billing
+• Clean separation between core services and module logic
+
+The objective is to create a unified Planning and Analytics Platform that supports internal consulting operations while remaining scalable for future SaaS commercialization. The system must be designed for extensibility, data integrity, and long term maintainability.
