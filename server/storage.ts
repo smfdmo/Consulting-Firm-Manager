@@ -273,7 +273,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createClient(data: InsertClient): Promise<Client> {
-    const [client] = await db.insert(clients).values(data).returning();
+    const yearPrefix = new Date().getFullYear().toString().slice(-2);
+    const pattern = `${yearPrefix}-%`;
+    const existing = await db.select({ clientNumber: clients.clientNumber })
+      .from(clients)
+      .where(sql`${clients.clientNumber} LIKE ${pattern}`)
+      .orderBy(desc(clients.clientNumber));
+    let nextSeq = 1;
+    if (existing.length > 0 && existing[0].clientNumber) {
+      const parts = existing[0].clientNumber.split("-");
+      if (parts.length === 2) {
+        nextSeq = parseInt(parts[1], 10) + 1;
+      }
+    }
+    const clientNumber = `${yearPrefix}-${String(nextSeq).padStart(3, "0")}`;
+    const [client] = await db.insert(clients).values({ ...data, clientNumber }).returning();
     return client;
   }
 

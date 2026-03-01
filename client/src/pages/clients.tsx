@@ -315,9 +315,8 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
   });
 
   function onSubmit(values: ClientFormValues) {
-    const data = {
+    const data: any = {
       ...values,
-      clientNumber: values.clientNumber || null,
       contactName: values.contactName || null,
       contactTitle: values.contactTitle || null,
       contactEmail: values.contactEmail || null,
@@ -325,8 +324,10 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
       logoUrl: values.logoUrl || null,
     };
     if (client) {
+      data.clientNumber = values.clientNumber || null;
       updateMutation.mutate(data);
     } else {
+      delete data.clientNumber;
       createMutation.mutate(data);
     }
   }
@@ -338,12 +339,19 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
           <h3 className="text-sm font-medium text-muted-foreground">Company Information</h3>
           <div className="border rounded-lg p-3 space-y-3">
             <div className="grid grid-cols-3 gap-3">
-              <FormField control={form.control} name="clientNumber" render={({ field }) => (
-                <FormItem>
+              {client ? (
+                <FormField control={form.control} name="clientNumber" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Client #</FormLabel>
+                    <FormControl><Input {...field} readOnly disabled className="bg-muted" data-testid="input-client-number" /></FormControl>
+                  </FormItem>
+                )} />
+              ) : (
+                <div>
                   <FormLabel>Client #</FormLabel>
-                  <FormControl><Input {...field} placeholder="25-001" data-testid="input-client-number" /></FormControl>
-                </FormItem>
-              )} />
+                  <Input value="Auto-generated" readOnly disabled className="bg-muted text-muted-foreground" data-testid="input-client-number" />
+                </div>
+              )}
               <div className="col-span-2">
                 <FormField control={form.control} name="name" render={({ field }) => (
                   <FormItem>
