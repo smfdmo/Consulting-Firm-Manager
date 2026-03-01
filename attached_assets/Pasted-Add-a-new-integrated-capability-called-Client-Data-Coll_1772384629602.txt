@@ -1,0 +1,43 @@
+Add a new integrated capability called Client Data Collection to the existing SPS Firm Management app. Do not rebuild authentication, clients, projects, billing, or existing navigation. This is an additive feature.
+Goals
+Provide a Client Portal checklist for project data collection, mirroring the existing folder convention:
+“Start Here”
+“Data Tables to be Completed”
+Allow SPS staff to publish required items to a project, clients to submit files, and SPS staff to review, request revision, and approve.
+Store files in the configured storage provider (initially OneDrive/SharePoint), while the SPS database stores the workflow, status, and audit history.
+Notify assigned SPS project team members when an item is submitted or updated.
+New database objects (add tables, do not modify existing core tables unless necessary)
+intake_packages: project_id, name (“Start Here”, “Data Tables to be Completed”), sort_order, is_default
+intake_items: package_id, title, description, template_file_id (optional), required_flag, due_date, assigned_client_contact_id (optional), assigned_internal_user_id (optional), status, sort_order
+intake_submissions: intake_item_id, submitted_by_user_id, submitted_at, status (Submitted, Under Review, Needs Revision, Approved), notes
+submission_files: submission_id, storage_provider, drive_id, item_id, version_id, file_name, file_size, checksum, web_url, created_at
+intake_comments: intake_item_id, author_user_id, body, created_at
+intake_status_history: intake_item_id, old_status, new_status, changed_by_user_id, changed_at
+Storage provider abstraction (do not hardcode vendor logic into controllers)
+Create a storage interface:
+createProjectFolders(client_name, project_name)
+uploadToIntakeItem(project_folder_path, intake_item_name, file)
+getFileMetadata(item_id)
+listFileVersions(item_id)
+Implement provider v1 for OneDrive/SharePoint via Microsoft Graph, using service credentials already configured in the app (if not present, scaffold but keep secrets in env vars).
+UI changes (add new pages/components, do not restructure existing UI)
+Add a new tab on each Project called Data Collection with:
+Two sections: Start Here, Data Tables to be Completed
+Checklist view with statuses, due dates, assigned owner, and last submitted timestamp
+Buttons: Download Template (if present), Upload Submission, View Submission History, Add Comment
+Staff-only actions: Mark Under Review, Request Revision (with comment), Approve
+Client portal view:
+Show only items assigned to client, allow upload, show status, show revision comments, show confirmation after upload.
+Notifications
+On submission create events:
+Notify internal users assigned to the intake item and project manager role
+Send email + in-app notification with: client, project, intake item, timestamp, and link
+Seed templates (initial items)
+Support adding the following as templates for quick creation:
+Start Here: kickoff agenda, project initiation letter, data request letters, GIS request, ISO request, map list template, work plan template, accountability tracker
+Data Tables: DT1, DT2, DT2A, DT3, DT4, DT5, DT6, DT7, DT8B, DT9, DT10, DT11, DT12, DT13, DT14, DT15, DT16, DT19, DT20
+Do not include any client-specific filled data in seeded templates.
+Guardrails
+Do not allow deletion of submissions by clients.
+Every upload creates a new submission record and preserves prior versions.
+Store file identifiers and metadata in the database for audit and recovery.
