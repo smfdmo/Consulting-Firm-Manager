@@ -661,7 +661,7 @@ export class DatabaseStorage implements IStorage {
     const outstanding = totalInvoiced - totalPaid;
 
     return {
-      client: { name: client.name, contactName: client.contactName, website: client.website },
+      client: { id: client.id, name: client.name, contactName: client.contactName, website: client.website },
       projects: clientProjects.map(p => ({
         id: p.id, name: p.name, status: p.status, description: p.description,
         startDate: p.startDate, endDate: p.endDate,

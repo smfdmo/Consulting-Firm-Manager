@@ -70,9 +70,7 @@ function PortalDataCollection({ clientId, isPreview, token }: { clientId: number
             <div className="text-center py-6">
               <FolderOpen className="w-10 h-10 mx-auto text-muted-foreground mb-3" />
               <p className="text-sm text-muted-foreground mb-1">No data collection items are visible to this client yet.</p>
-              <p className="text-xs text-muted-foreground">
-                Go to the project's Data Collection page, initialize packages, and click <strong>"Send All"</strong> to make items visible here.
-              </p>
+              <p className="text-xs text-muted-foreground">Go to the project's Data Collection page and click "Initialize &amp; Send to Client" to make items visible here.</p>
             </div>
           </CardContent>
         </Card>
