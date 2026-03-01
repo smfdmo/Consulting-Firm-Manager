@@ -56,6 +56,15 @@ Client logos are imported from `attached_assets/` via Vite's `@assets` alias and
 - Frontend: `/soc-reports` (listing), `/soc-report/:projectId` (tabbed editor)
 - Tabs: Community Profile, Risk Assessment, Call Volume, Deployment, Staffing, Apparatus, Stations, Compliance, Sections
 
+### Client Data Collection Module
+- Tables: `intake_packages`, `intake_items`, `intake_submissions`, `submission_files`, `intake_comments`, `intake_status_history`, `notifications`
+- Packages group data request items per project; items flow through statuses: Not Sent → Sent → Submitted → Under Review → Revision Requested/Approved
+- File uploads via DiskStorageProvider (`server/storage-provider.ts`) saving to `uploads/{projectId}/{itemId}/{timestamp}_{filename}`
+- API: `/api/projects/:projectId/intake-packages`, CRUD for packages/items, submit with file upload, review actions, comments, notifications
+- Frontend: `/projects/:projectId/data-collection` (package-based tabbed editor with item rows)
+- Client Portal: Data collection section showing items in "Sent" or later statuses with upload capability
+- Notifications: Bell icon in admin header, auto-created on submission/revision, mark-as-read
+
 ## File Structure
 ```
 client/src/
@@ -70,7 +79,8 @@ client/src/
     client-detail.tsx         - Client detail page: projects with inline tasks, contacts (add/edit/delete), Edit Client dialog, summary
     associates.tsx            - Independent contractors and owners (tabs: Projects, Invoices, Time Tracking, Edit)
     projects.tsx              - Project management (clickable project names → detail page)
-    project-detail.tsx        - Project detail page: inline task creation, updates timeline, team assignments
+    project-detail.tsx        - Project detail page: inline task creation, updates timeline, team assignments, data collection link
+    project-data-collection.tsx - Data Collection page: packages with item rows, upload, review actions, comments
     strategic-plan.tsx        - Strategic Planning tabbed editor (SWOT, Stakeholders, MVV, Goals, Metrics, Sections)
     strategic-plans-list.tsx  - Strategic Plans listing page
     soc-report.tsx            - Standards of Cover tabbed editor (Community, Risk, Call Volume, Deployment, Staffing, Apparatus, Stations, Compliance, Sections)
@@ -85,6 +95,7 @@ client/src/
 server/
   db.ts                       - Database connection
   storage.ts                  - Data access layer (DatabaseStorage)
+  storage-provider.ts         - File storage abstraction (DiskStorageProvider for uploads)
   routes.ts                   - API endpoints
   seed.ts                     - Seed data (clients + associates)
 

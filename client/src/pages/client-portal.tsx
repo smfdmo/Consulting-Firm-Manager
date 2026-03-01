@@ -1,13 +1,20 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState, useRef } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { FolderKanban, FileText, CreditCard, Users, DollarSign, AlertCircle, Eye, ArrowLeft } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { FolderKanban, FileText, CreditCard, Users, DollarSign, AlertCircle, Eye, ArrowLeft, Upload, FolderOpen, Paperclip, Loader2, CheckCircle2, Send, RotateCcw, Clock } from "lucide-react";
 import spsLogo from "@assets/fulllogo_transparent_nobuffer_copy_1772211201266.png";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/formatters";
 import { useRoute } from "wouter";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
+import type { IntakeItem } from "@shared/schema";
 
 function PortalSkeleton() {
   return (
@@ -22,7 +29,167 @@ function PortalSkeleton() {
   );
 }
 
-function PortalContent({ data, isViewingAs, onExitViewAs }: { data: any; isViewingAs?: boolean; onExitViewAs?: () => void }) {
+const INTAKE_STATUS_CONFIG: Record<string, { color: string; icon: typeof Clock }> = {
+  "Sent": { color: "bg-blue-500/10 text-blue-700 dark:text-blue-400", icon: Send },
+  "Submitted": { color: "bg-amber-500/10 text-amber-700 dark:text-amber-400", icon: Upload },
+  "Under Review": { color: "bg-purple-500/10 text-purple-700 dark:text-purple-400", icon: Eye },
+  "Revision Requested": { color: "bg-red-500/10 text-red-700 dark:text-red-400", icon: RotateCcw },
+  "Approved": { color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", icon: CheckCircle2 },
+};
+
+function PortalDataCollection({ clientId, isPreview, token }: { clientId: number; isPreview?: boolean; token?: string }) {
+  const apiBase = isPreview
+    ? `/api/portal/preview/${clientId}/data-collection`
+    : token
+      ? `/api/portal/${token}/data-collection`
+      : "";
+
+  const { data: dcData = [], isLoading } = useQuery<any[]>({
+    queryKey: ["portal-data-collection", clientId || token],
+    queryFn: async () => {
+      const res = await fetch(apiBase, { credentials: "include" });
+      return res.json();
+    },
+    enabled: !!apiBase,
+  });
+
+  if (isLoading) return <Skeleton className="h-48" />;
+  if (dcData.length === 0) return null;
+
+  return (
+    <Card data-testid="card-portal-data-collection">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <FolderOpen className="w-4 h-4" />
+          Data Collection
+          <Badge variant="secondary" className="ml-auto">
+            {dcData.reduce((acc: number, g: any) => acc + g.items.length, 0)} items
+          </Badge>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="pt-0 space-y-4">
+        {dcData.map((group: any) => (
+          <div key={`${group.project.id}-${group.package.id}`} className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">{group.project.name}</span>
+              <span className="text-xs text-muted-foreground">· {group.package.name}</span>
+            </div>
+            {group.items.map((item: IntakeItem) => (
+              <PortalItemRow key={item.id} item={item} />
+            ))}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+function PortalItemRow({ item }: { item: IntakeItem }) {
+  const { toast } = useToast();
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadNotes, setUploadNotes] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const cfg = INTAKE_STATUS_CONFIG[item.status || "Sent"] || INTAKE_STATUS_CONFIG["Sent"];
+  const StatusIcon = cfg.icon;
+
+  const uploadMut = useMutation({
+    mutationFn: async () => {
+      const formData = new FormData();
+      selectedFiles.forEach(f => formData.append("files", f));
+      if (uploadNotes) formData.append("notes", uploadNotes);
+      const res = await fetch(`/api/portal/submit/${item.id}`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Files submitted successfully" });
+      setUploadOpen(false);
+      setSelectedFiles([]);
+      setUploadNotes("");
+      queryClient.invalidateQueries({ queryKey: ["portal-data-collection"] });
+    },
+  });
+
+  const canUpload = item.status === "Sent" || item.status === "Revision Requested";
+
+  return (
+    <div className="flex items-center justify-between p-3 border rounded-lg" data-testid={`portal-item-${item.id}`}>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium">{item.title}</span>
+          {item.required && <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-300">Required</Badge>}
+        </div>
+        {item.description && <p className="text-xs text-muted-foreground mt-0.5">{item.description}</p>}
+        {item.dueDate && <p className="text-xs text-muted-foreground mt-0.5">Due: {formatDate(item.dueDate)}</p>}
+      </div>
+      <div className="flex items-center gap-2">
+        <Badge variant="secondary" className={cfg.color}>
+          <StatusIcon className="w-3 h-3 mr-1" />{item.status}
+        </Badge>
+        {canUpload && (
+          <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" data-testid={`button-portal-upload-${item.id}`}>
+                <Upload className="w-3.5 h-3.5 mr-1" />Upload
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Submit: {item.title}</DialogTitle></DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={e => setSelectedFiles(Array.from(e.target.files || []))}
+                    data-testid={`input-portal-file-${item.id}`}
+                  />
+                  <Button variant="outline" onClick={() => fileRef.current?.click()} data-testid={`button-portal-choose-${item.id}`}>
+                    <Paperclip className="w-3.5 h-3.5 mr-1" />Choose Files
+                  </Button>
+                  {selectedFiles.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {selectedFiles.map((f, i) => (
+                        <div key={i} className="text-xs flex items-center gap-1">
+                          <FileText className="w-3 h-3" />{f.name} ({(f.size / 1024).toFixed(1)} KB)
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <Textarea
+                  placeholder="Notes (optional)"
+                  value={uploadNotes}
+                  onChange={e => setUploadNotes(e.target.value)}
+                  data-testid={`input-portal-notes-${item.id}`}
+                />
+              </div>
+              <DialogFooter>
+                <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                <Button
+                  onClick={() => uploadMut.mutate()}
+                  disabled={selectedFiles.length === 0 || uploadMut.isPending}
+                  data-testid={`button-portal-submit-${item.id}`}
+                >
+                  {uploadMut.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Upload className="w-3.5 h-3.5 mr-1" />}
+                  Submit
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PortalContent({ data, isViewingAs, onExitViewAs, portalToken }: { data: any; isViewingAs?: boolean; onExitViewAs?: () => void; portalToken?: string }) {
   const { client, projects, invoices: clientInvoices, payments, contacts, summary } = data;
 
   return (
@@ -225,6 +392,8 @@ function PortalContent({ data, isViewingAs, onExitViewAs }: { data: any; isViewi
           </Card>
         )}
 
+        <PortalDataCollection clientId={client.id} isPreview={isViewingAs} token={portalToken} />
+
         <footer className="text-center text-xs text-muted-foreground py-4 border-t">
           Strategic Public Safety Solutions LLC · Client Portal
         </footer>
@@ -256,7 +425,7 @@ export function ClientPortalPreview({ clientId, onExit }: { clientId: number; on
     );
   }
 
-  return <PortalContent data={data} isViewingAs onExitViewAs={onExit} />;
+  return <PortalContent data={data} isViewingAs onExitViewAs={onExit} portalToken={undefined} />;
 }
 
 export default function ClientPortal() {
@@ -289,5 +458,5 @@ export default function ClientPortal() {
     );
   }
 
-  return <PortalContent data={data} />;
+  return <PortalContent data={data} portalToken={token} />;
 }

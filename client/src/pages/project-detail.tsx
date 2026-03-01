@@ -17,7 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   ArrowLeft, Plus, Calendar, DollarSign, Users, UserPlus, X,
-  CalendarClock, FolderKanban, ListTodo, MessageSquare, Trash2, Clock, Upload, Loader2, Target, Shield,
+  CalendarClock, FolderKanban, ListTodo, MessageSquare, Trash2, Clock, Upload, Loader2, Target, Shield, FolderOpen,
 } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate, getPriorityColor, getEntityBadge } from "@/lib/formatters";
 import { Link, useRoute } from "wouter";
@@ -352,6 +352,11 @@ export default function ProjectDetail() {
           <Link href={`/soc-report/${projectId}`}>
             <Button variant="outline" size="sm" data-testid="button-soc-report">
               <Shield className="w-3.5 h-3.5 mr-1" />Standards of Cover
+            </Button>
+          </Link>
+          <Link href={`/projects/${projectId}/data-collection`}>
+            <Button variant="outline" size="sm" data-testid="button-data-collection">
+              <FolderOpen className="w-3.5 h-3.5 mr-1" />Data Collection
             </Button>
           </Link>
         </div>

@@ -462,6 +462,83 @@ export const socSections = pgTable("soc_sections", {
   sortOrder: integer("sort_order").default(0),
 });
 
+// ==================== Client Data Collection Module ====================
+
+export const intakePackages = pgTable("intake_packages", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  projectId: integer("project_id").notNull(),
+  name: text("name").notNull(),
+  sortOrder: integer("sort_order").default(0),
+  isDefault: boolean("is_default").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const intakeItems = pgTable("intake_items", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  packageId: integer("package_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  required: boolean("required").default(true),
+  dueDate: date("due_date"),
+  assignedInternalUserId: integer("assigned_internal_user_id"),
+  assignedClientUserId: integer("assigned_client_user_id"),
+  status: text("status").default("Not Sent"),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const intakeSubmissions = pgTable("intake_submissions", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  intakeItemId: integer("intake_item_id").notNull(),
+  submittedByUserId: integer("submitted_by_user_id").notNull(),
+  submittedAt: timestamp("submitted_at").defaultNow(),
+  status: text("status").default("Submitted"),
+  notes: text("notes"),
+});
+
+export const submissionFiles = pgTable("submission_files", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  submissionId: integer("submission_id").notNull(),
+  storageProvider: text("storage_provider").notNull().default("disk"),
+  fileName: text("file_name").notNull(),
+  mimeType: text("mime_type"),
+  fileSize: integer("file_size").notNull(),
+  checksumSha256: text("checksum_sha256").notNull(),
+  storageKey: text("storage_key").notNull(),
+  version: integer("version").default(1),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const intakeComments = pgTable("intake_comments", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  intakeItemId: integer("intake_item_id").notNull(),
+  authorUserId: integer("author_user_id").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const intakeStatusHistory = pgTable("intake_status_history", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  intakeItemId: integer("intake_item_id").notNull(),
+  oldStatus: text("old_status").notNull(),
+  newStatus: text("new_status").notNull(),
+  changedByUserId: integer("changed_by_user_id").notNull(),
+  changedAt: timestamp("changed_at").defaultNow(),
+});
+
+export const notifications = pgTable("notifications", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer("user_id").notNull(),
+  type: text("type").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  link: text("link"),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const uploads = pgTable("uploads", {
   id: text("id").primaryKey(),
   filename: text("filename").notNull(),
@@ -532,3 +609,26 @@ export type InsertComplianceBenchmark = z.infer<typeof insertComplianceBenchmark
 export type ComplianceBenchmark = typeof complianceBenchmarks.$inferSelect;
 export type InsertSocSection = z.infer<typeof insertSocSectionSchema>;
 export type SocSection = typeof socSections.$inferSelect;
+
+export const insertIntakePackageSchema = createInsertSchema(intakePackages).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertIntakeItemSchema = createInsertSchema(intakeItems).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertIntakeSubmissionSchema = createInsertSchema(intakeSubmissions).omit({ id: true, submittedAt: true });
+export const insertSubmissionFileSchema = createInsertSchema(submissionFiles).omit({ id: true, createdAt: true });
+export const insertIntakeCommentSchema = createInsertSchema(intakeComments).omit({ id: true, createdAt: true });
+export const insertIntakeStatusHistorySchema = createInsertSchema(intakeStatusHistory).omit({ id: true, changedAt: true });
+export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
+
+export type InsertIntakePackage = z.infer<typeof insertIntakePackageSchema>;
+export type IntakePackage = typeof intakePackages.$inferSelect;
+export type InsertIntakeItem = z.infer<typeof insertIntakeItemSchema>;
+export type IntakeItem = typeof intakeItems.$inferSelect;
+export type InsertIntakeSubmission = z.infer<typeof insertIntakeSubmissionSchema>;
+export type IntakeSubmission = typeof intakeSubmissions.$inferSelect;
+export type InsertSubmissionFile = z.infer<typeof insertSubmissionFileSchema>;
+export type SubmissionFile = typeof submissionFiles.$inferSelect;
+export type InsertIntakeComment = z.infer<typeof insertIntakeCommentSchema>;
+export type IntakeComment = typeof intakeComments.$inferSelect;
+export type InsertIntakeStatusHistory = z.infer<typeof insertIntakeStatusHistorySchema>;
+export type IntakeStatusHistory = typeof intakeStatusHistory.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;

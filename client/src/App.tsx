@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { NotificationBell } from "@/components/notification-bell";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Today from "@/pages/today";
@@ -27,6 +28,7 @@ import StrategicPlanPage from "@/pages/strategic-plan";
 import SocReportPage from "@/pages/soc-report";
 import StrategicPlansList from "@/pages/strategic-plans-list";
 import SocReportsList from "@/pages/soc-reports-list";
+import ProjectDataCollection from "@/pages/project-data-collection";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type ViewAsContextType = {
@@ -59,6 +61,7 @@ function AdminRouter() {
       <Route path="/strategic-plan/:projectId" component={StrategicPlanPage} />
       <Route path="/soc-reports" component={SocReportsList} />
       <Route path="/soc-report/:projectId" component={SocReportPage} />
+      <Route path="/projects/:projectId/data-collection" component={ProjectDataCollection} />
       <Route path="/projects/:id" component={ProjectDetail} />
       <Route path="/projects" component={Projects} />
       <Route path="/tasks" component={Tasks} />
@@ -83,8 +86,9 @@ function AdminLayout() {
       <div className="flex h-screen w-full">
         <AppSidebar />
         <div className="flex flex-col flex-1 min-w-0">
-          <header className="flex items-center gap-2 p-2 border-b shrink-0">
+          <header className="flex items-center justify-between p-2 border-b shrink-0">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
+            <NotificationBell />
           </header>
           <main className="flex-1 overflow-hidden">
             <AdminRouter />

@@ -1,0 +1,160 @@
+Replit build prompt (additive feature only)
+Add a new integrated feature to the existing SPS app called Client Data Collection. This is additive. Do not change existing auth, session handling, client and project core tables, or navigation patterns, except to add a new Project tab and supporting APIs.
+Feature goals
+Add a Project tab called Data Collection with two default sections:
+Start Here
+Data Tables to be Completed
+SPS staff can configure intake checklists per project, assign due dates and owners, publish to client portal users.
+Clients can upload submissions per intake item. Submissions are versioned and immutable. Past submissions remain accessible.
+SPS staff can review submissions and set statuses: Submitted, Under Review, Needs Revision, Approved.
+Notify internal project team (in-app and email hook placeholder) when client submits or updates a submission.
+Storage is abstracted. For v1, store uploaded files in Postgres (bytea) or on disk in a project folder, but wrap it behind a StorageProvider interface so OneDrive/SharePoint via Graph can be added later without refactor.
+Database (Postgres + Drizzle)
+Create new tables (do not modify existing ones unless required for FKs). Use UUID primary keys.
+intake_packages
+id uuid pk
+project_id uuid fk projects(id) on delete cascade
+name text not null (Start Here, Data Tables to be Completed, other)
+sort_order int not null default 0
+is_default boolean not null default false
+created_at timestamptz default now
+updated_at timestamptz default now
+intake_items
+id uuid pk
+package_id uuid fk intake_packages(id) on delete cascade
+title text not null
+description text null
+required boolean not null default true
+due_date date null
+assigned_internal_user_id uuid fk users(id) null
+assigned_client_user_id uuid fk users(id) null (client portal user)
+status text not null default 'Not Sent'
+allowed: Not Sent, Sent, In Progress, Submitted, Under Review, Needs Revision, Approved
+sort_order int not null default 0
+template_artifact_id uuid fk artifacts(id) null (optional if you already have artifacts)
+created_at timestamptz default now
+updated_at timestamptz default now
+intake_submissions
+id uuid pk
+intake_item_id uuid fk intake_items(id) on delete cascade
+submitted_by_user_id uuid fk users(id) not null
+submitted_at timestamptz not null default now
+status text not null default 'Submitted'
+allowed: Submitted, Under Review, Needs Revision, Approved
+notes text null
+submission_files
+id uuid pk
+submission_id uuid fk intake_submissions(id) on delete cascade
+storage_provider text not null (v1: 'db' or 'disk')
+file_name text not null
+mime_type text null
+file_size bigint not null
+checksum_sha256 text not null
+storage_key text not null (path or blob key)
+version int not null default 1
+created_at timestamptz default now
+If storing in DB, add:
+content bytea null (or use a separate table submission_file_blobs with file_id fk and content bytea)
+intake_comments
+id uuid pk
+intake_item_id uuid fk intake_items(id) on delete cascade
+author_user_id uuid fk users(id) not null
+body text not null
+created_at timestamptz default now
+intake_status_history
+id uuid pk
+intake_item_id uuid fk intake_items(id) on delete cascade
+old_status text not null
+new_status text not null
+changed_by_user_id uuid fk users(id) not null
+changed_at timestamptz default now
+notifications (optional if not existing)
+If you already have notifications, use your existing table. If not, add:
+id uuid pk
+user_id uuid fk users(id) not null
+type text not null (intake_submitted, intake_revision_requested, intake_approved)
+title text not null
+body text not null
+link text null
+is_read boolean not null default false
+created_at timestamptz default now
+Backend (Express + TS)
+Add routes under /api/projects/:projectId/data-collection
+Authorization assumptions:
+Staff roles can manage everything in a project
+Client portal users can only view and submit items assigned to them, or items marked client-visible
+Implement endpoints:
+Packages
+GET /api/projects/:projectId/intake-packages
+POST /api/projects/:projectId/intake-packages (staff)
+PATCH /api/intake-packages/:packageId (staff)
+DELETE /api/intake-packages/:packageId (staff, soft delete preferred)
+Items
+GET /api/intake-packages/:packageId/items
+POST /api/intake-packages/:packageId/items (staff)
+PATCH /api/intake-items/:itemId (staff)
+POST /api/intake-items/:itemId/publish (staff, sets status Sent, creates history)
+Submissions
+GET /api/intake-items/:itemId/submissions (staff, client sees own)
+POST /api/intake-items/:itemId/submissions (client upload)
+multipart/form-data, accept file, compute sha256, store via StorageProvider, create intake_submissions and submission_files, set intake_items.status = Submitted, insert status_history, create notifications for internal assigned users and PM role
+Review actions (staff)
+POST /api/intake-items/:itemId/review/under-review
+POST /api/intake-items/:itemId/review/request-revision { comment }
+POST /api/intake-items/:itemId/review/approve
+Files
+GET /api/submission-files/:fileId/download (authz check)
+GET /api/intake-items/:itemId/latest-file (authz check)
+Comments
+GET /api/intake-items/:itemId/comments
+POST /api/intake-items/:itemId/comments
+StorageProvider abstraction (backend)
+Create interface:
+ensureProjectStructure(projectId): returns base path or keys
+saveSubmissionFile(params): returns storage_key and metadata
+getSubmissionFile(storage_key): stream or buffer
+listVersions(intakeItemId): based on submission_files rows
+Implement v1 provider:
+Option A: Disk storage under /home/runner/<repl>/uploads/{projectId}/{intakeItemId}/{timestamp}_{filename}
+Option B: DB storage in bytea table
+Prefer disk for large files, DB for simplicity. Either way, keep abstraction.
+Seed defaults (server-side helper)
+When a new project is created OR when staff clicks “Initialize Data Collection”:
+Create two intake_packages: Start Here, Data Tables to be Completed, is_default true
+Create default intake_items entries (titles only) for your standard set:
+Start Here includes kickoff, initiation, request letters, trackers, templates
+Data Tables includes DT1, DT2, DT2A, DT3, DT4, DT5, DT6, DT7, DT8B, DT9, DT10, DT11, DT12, DT13, DT14, DT15, DT16, DT19, DT20
+Do not embed any client-specific content in seeded data.
+Frontend (React + TS, Wouter, TanStack Query, shadcn, Tailwind)
+Add a Project route: /projects/:projectId/data-collection
+UI requirements:
+Two tabs or accordion sections: Start Here, Data Tables to be Completed
+Each shows a table or list of items:
+columns: Status, Title, Due Date, Owner, Last Submitted, Actions
+Actions:
+Client: Upload, View history, Comment
+Staff: Edit item, Publish, Mark Under Review, Request Revision, Approve, View submissions
+Component structure suggestion:
+pages/ProjectDataCollectionPage.tsx
+components/data-collection/PackageSection.tsx
+components/data-collection/IntakeItemRow.tsx
+components/data-collection/SubmissionHistoryDialog.tsx
+components/data-collection/UploadDialog.tsx
+components/data-collection/RevisionDialog.tsx
+components/data-collection/CommentsPanel.tsx
+TanStack Query:
+useQuery for packages, items, submissions, comments
+useMutation for upload, status changes, create items, publish, comments
+invalidateQueries on mutation success
+shadcn components:
+Card, Tabs, Table, Badge, Dialog, Button, Input, Textarea, Toast
+Guardrails
+Client cannot delete submissions
+Every upload creates a new intake_submissions row and new submission_files row
+Intake item status updates always add intake_status_history
+File download checks project membership and role
+Done definition
+Staff can initialize and manage packages and items
+Client can upload and see status changes and comments
+Team receives in-app notifications on submission
+Submission history shows all versions and who submitted, with download links

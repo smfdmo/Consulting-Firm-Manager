@@ -4,8 +4,9 @@ import multer from "multer";
 import path from "path";
 import { randomUUID } from "crypto";
 import { storage } from "./storage";
+import { storageProvider } from "./storage-provider";
 import { db } from "./db";
-import { uploads } from "@shared/schema";
+import { uploads, intakePackages as intakePackagesTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import {
   insertProjectSchema, insertProjectAssignmentSchema, insertAssociateInvoiceSchema, insertProjectUpdateSchema,
@@ -88,6 +89,112 @@ export async function registerRoutes(
     if (!client) return res.status(404).json({ message: "Invalid portal link" });
     const data = await storage.getPortalData(client.id);
     res.json(data);
+  });
+
+  app.get("/api/portal/preview/:clientId/data-collection", requireAuth, async (req, res) => {
+    const clientId = Number(req.params.clientId);
+    const projects = await storage.getProjects();
+    const clientProjects = projects.filter(p => p.clientId === clientId);
+    const result: any[] = [];
+    for (const proj of clientProjects) {
+      const packages = await storage.getIntakePackages(proj.id);
+      for (const pkg of packages) {
+        const items = await storage.getIntakeItems(pkg.id);
+        const visibleItems = items.filter(i => i.status !== "Not Sent");
+        if (visibleItems.length > 0) {
+          result.push({ project: proj, package: pkg, items: visibleItems });
+        }
+      }
+    }
+    res.json(result);
+  });
+
+  app.get("/api/portal/:token/data-collection", async (req, res) => {
+    const client = await storage.getClientByPortalToken(req.params.token);
+    if (!client) return res.status(404).json({ message: "Invalid portal link" });
+    const projects = await storage.getProjects();
+    const clientProjects = projects.filter(p => p.clientId === client.id);
+    const result: any[] = [];
+    for (const proj of clientProjects) {
+      const packages = await storage.getIntakePackages(proj.id);
+      for (const pkg of packages) {
+        const items = await storage.getIntakeItems(pkg.id);
+        const visibleItems = items.filter(i => i.status !== "Not Sent");
+        if (visibleItems.length > 0) {
+          result.push({ project: proj, package: pkg, items: visibleItems });
+        }
+      }
+    }
+    res.json(result);
+  });
+
+  app.post("/api/portal/submit/:itemId", async (req, res) => {
+    const intakeUploadPortal = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+    intakeUploadPortal.array("files", 10)(req, res, async (err: any) => {
+      if (err) return res.status(400).json({ message: err.message });
+      const itemId = Number(req.params.itemId);
+      const item = await storage.getIntakeItem(itemId);
+      if (!item) return res.status(404).json({ message: "Item not found" });
+      if (item.status === "Not Sent" || item.status === "Approved") {
+        return res.status(400).json({ message: "This item is not accepting submissions" });
+      }
+
+      const submission = await storage.createIntakeSubmission({
+        intakeItemId: itemId,
+        submittedByUserId: 0,
+        status: "Submitted",
+        notes: req.body.notes || null,
+      });
+
+      const files = (req.files as Express.Multer.File[]) || [];
+      let projectId = 0;
+      const pkgRows = await db.select().from(intakePackagesTable).where(eq(intakePackagesTable.id, item.packageId));
+      if (pkgRows.length > 0) projectId = pkgRows[0].projectId;
+
+      for (const f of files) {
+        const result = await storageProvider.saveSubmissionFile({
+          projectId,
+          itemId,
+          fileName: f.originalname,
+          buffer: f.buffer,
+          mimeType: f.mimetype,
+        });
+        await storage.createSubmissionFile({
+          submissionId: submission.id,
+          storageProvider: "disk",
+          fileName: f.originalname,
+          mimeType: f.mimetype,
+          fileSize: result.fileSize,
+          checksumSha256: result.checksumSha256,
+          storageKey: result.storageKey,
+          version: 1,
+        });
+      }
+
+      const oldStatus = item.status;
+      if (oldStatus !== "Submitted") {
+        await storage.updateIntakeItem(itemId, { status: "Submitted" });
+        await storage.createIntakeStatusHistory({
+          intakeItemId: itemId,
+          oldStatus: oldStatus!,
+          newStatus: "Submitted",
+          changedByUserId: 0,
+        });
+      }
+
+      if (item.assignedInternalUserId) {
+        await storage.createNotification({
+          userId: item.assignedInternalUserId,
+          type: "submission_received",
+          title: "New Client Submission",
+          body: `Client submitted data for "${item.title}"`,
+          link: `/projects/${projectId}/data-collection`,
+          isRead: false,
+        });
+      }
+
+      res.status(201).json({ submission });
+    });
   });
 
   app.post("/api/clients/:id/generate-portal-token", async (req, res) => {
@@ -946,6 +1053,303 @@ export async function registerRoutes(
   app.delete("/api/soc-sections/:id", async (req, res) => {
     await storage.deleteSocSection(Number(req.params.id));
     res.status(204).send();
+  });
+
+  const intakeUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 50 * 1024 * 1024 },
+  });
+
+  app.get("/api/projects/:projectId/intake-packages", async (req, res) => {
+    res.json(await storage.getIntakePackages(Number(req.params.projectId)));
+  });
+  app.post("/api/projects/:projectId/intake-packages", async (req, res) => {
+    const item = await storage.createIntakePackage({ ...req.body, projectId: Number(req.params.projectId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/intake-packages/:id", async (req, res) => {
+    res.json(await storage.updateIntakePackage(Number(req.params.id), req.body));
+  });
+  app.delete("/api/intake-packages/:id", async (req, res) => {
+    await storage.deleteIntakePackage(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/intake-packages/:packageId/items", async (req, res) => {
+    res.json(await storage.getIntakeItems(Number(req.params.packageId)));
+  });
+  app.get("/api/intake-items/:id", async (req, res) => {
+    const item = await storage.getIntakeItem(Number(req.params.id));
+    if (!item) return res.status(404).json({ message: "Item not found" });
+    res.json(item);
+  });
+  app.post("/api/intake-packages/:packageId/items", async (req, res) => {
+    const item = await storage.createIntakeItem({ ...req.body, packageId: Number(req.params.packageId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/intake-items/:id", async (req, res) => {
+    res.json(await storage.updateIntakeItem(Number(req.params.id), req.body));
+  });
+  app.delete("/api/intake-items/:id", async (req, res) => {
+    await storage.deleteIntakeItem(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.post("/api/intake-items/:id/publish", async (req, res) => {
+    const item = await storage.getIntakeItem(Number(req.params.id));
+    if (!item) return res.status(404).json({ message: "Item not found" });
+    const oldStatus = item.status;
+    const updated = await storage.updateIntakeItem(item.id, { status: "Sent" });
+    await storage.createIntakeStatusHistory({
+      intakeItemId: item.id,
+      oldStatus: oldStatus!,
+      newStatus: "Sent",
+      changedByUserId: (req as any).session?.userId ?? 1,
+    });
+    res.json(updated);
+  });
+
+  app.post("/api/intake-items/:id/review", async (req, res) => {
+    const item = await storage.getIntakeItem(Number(req.params.id));
+    if (!item) return res.status(404).json({ message: "Item not found" });
+    const oldStatus = item.status;
+    const updated = await storage.updateIntakeItem(item.id, { status: "Under Review" });
+    await storage.createIntakeStatusHistory({
+      intakeItemId: item.id,
+      oldStatus: oldStatus!,
+      newStatus: "Under Review",
+      changedByUserId: (req as any).session?.userId ?? 1,
+    });
+    res.json(updated);
+  });
+
+  app.post("/api/intake-items/:id/request-revision", async (req, res) => {
+    const item = await storage.getIntakeItem(Number(req.params.id));
+    if (!item) return res.status(404).json({ message: "Item not found" });
+    const oldStatus = item.status;
+    const updated = await storage.updateIntakeItem(item.id, { status: "Revision Requested" });
+    await storage.createIntakeStatusHistory({
+      intakeItemId: item.id,
+      oldStatus: oldStatus!,
+      newStatus: "Revision Requested",
+      changedByUserId: (req as any).session?.userId ?? 1,
+    });
+    if (item.assignedClientUserId) {
+      await storage.createNotification({
+        userId: item.assignedClientUserId,
+        type: "revision_requested",
+        title: "Revision Requested",
+        body: `A revision has been requested for "${item.title}"`,
+        link: `/projects/${item.packageId}/data-collection`,
+        isRead: false,
+      });
+    }
+    res.json(updated);
+  });
+
+  app.post("/api/intake-items/:id/approve", async (req, res) => {
+    const item = await storage.getIntakeItem(Number(req.params.id));
+    if (!item) return res.status(404).json({ message: "Item not found" });
+    const oldStatus = item.status;
+    const updated = await storage.updateIntakeItem(item.id, { status: "Approved" });
+    await storage.createIntakeStatusHistory({
+      intakeItemId: item.id,
+      oldStatus: oldStatus!,
+      newStatus: "Approved",
+      changedByUserId: (req as any).session?.userId ?? 1,
+    });
+    res.json(updated);
+  });
+
+  app.get("/api/intake-items/:id/submissions", async (req, res) => {
+    res.json(await storage.getIntakeSubmissions(Number(req.params.id)));
+  });
+
+  app.post("/api/intake-items/:id/submissions", intakeUpload.array("files", 10), async (req, res) => {
+    const itemId = Number(req.params.id);
+    const item = await storage.getIntakeItem(itemId);
+    if (!item) return res.status(404).json({ message: "Item not found" });
+
+    const userId = (req as any).session?.userId ?? 1;
+    const submission = await storage.createIntakeSubmission({
+      intakeItemId: itemId,
+      submittedByUserId: userId,
+      status: "Submitted",
+      notes: req.body.notes || null,
+    });
+
+    const files = (req.files as Express.Multer.File[]) || [];
+    let projectId = 0;
+    const allPackages = await db.select().from(intakePackagesTable).where(eq(intakePackagesTable.id, item.packageId));
+    if (allPackages.length > 0) projectId = allPackages[0].projectId;
+
+    const savedFiles = [];
+    for (const f of files) {
+      const result = await storageProvider.saveSubmissionFile({
+        projectId,
+        itemId,
+        fileName: f.originalname,
+        buffer: f.buffer,
+        mimeType: f.mimetype,
+      });
+      const sf = await storage.createSubmissionFile({
+        submissionId: submission.id,
+        storageProvider: "disk",
+        fileName: f.originalname,
+        mimeType: f.mimetype,
+        fileSize: result.fileSize,
+        checksumSha256: result.checksumSha256,
+        storageKey: result.storageKey,
+        version: 1,
+      });
+      savedFiles.push(sf);
+    }
+
+    const oldStatus = item.status;
+    if (oldStatus !== "Submitted") {
+      await storage.updateIntakeItem(itemId, { status: "Submitted" });
+      await storage.createIntakeStatusHistory({
+        intakeItemId: itemId,
+        oldStatus: oldStatus!,
+        newStatus: "Submitted",
+        changedByUserId: userId,
+      });
+    }
+
+    if (item.assignedInternalUserId) {
+      await storage.createNotification({
+        userId: item.assignedInternalUserId,
+        type: "submission_received",
+        title: "New Submission",
+        body: `A submission has been received for "${item.title}"`,
+        link: `/projects/${projectId}/data-collection`,
+        isRead: false,
+      });
+    }
+
+    res.status(201).json({ submission, files: savedFiles });
+  });
+
+  app.get("/api/submissions/:submissionId/files", async (req, res) => {
+    res.json(await storage.getSubmissionFiles(Number(req.params.submissionId)));
+  });
+
+  app.get("/api/submission-files/:id/download", async (req, res) => {
+    const file = await storage.getSubmissionFile(Number(req.params.id));
+    if (!file) return res.status(404).json({ message: "File not found" });
+    try {
+      const buffer = await storageProvider.getSubmissionFile(file.storageKey);
+      res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
+      res.setHeader("Content-Type", file.mimeType || "application/octet-stream");
+      res.send(buffer);
+    } catch {
+      res.status(404).json({ message: "File not found on disk" });
+    }
+  });
+
+  app.get("/api/intake-items/:id/comments", async (req, res) => {
+    res.json(await storage.getIntakeComments(Number(req.params.id)));
+  });
+  app.post("/api/intake-items/:id/comments", async (req, res) => {
+    const comment = await storage.createIntakeComment({
+      ...req.body,
+      intakeItemId: Number(req.params.id),
+      authorUserId: (req as any).session?.userId ?? req.body.authorUserId ?? 1,
+    });
+    res.status(201).json(comment);
+  });
+
+  app.get("/api/intake-items/:id/history", async (req, res) => {
+    res.json(await storage.getIntakeStatusHistory(Number(req.params.id)));
+  });
+
+  app.get("/api/notifications", async (req, res) => {
+    const userId = (req as any).session?.userId ?? 1;
+    res.json(await storage.getNotifications(userId));
+  });
+  app.get("/api/notifications/unread-count", async (req, res) => {
+    const userId = (req as any).session?.userId ?? 1;
+    const count = await storage.getUnreadNotificationCount(userId);
+    res.json({ count });
+  });
+  app.patch("/api/notifications/:id/read", async (req, res) => {
+    await storage.markNotificationRead(Number(req.params.id));
+    res.json({ success: true });
+  });
+
+  app.post("/api/projects/:projectId/initialize-data-collection", async (req, res) => {
+    const projectId = Number(req.params.projectId);
+    const existing = await storage.getIntakePackages(projectId);
+    if (existing.length > 0) {
+      return res.json({ message: "Already initialized", packages: existing });
+    }
+
+    const defaultPackages = [
+      { name: "General Information", sortOrder: 0, isDefault: true },
+      { name: "Financial Documents", sortOrder: 1, isDefault: true },
+      { name: "Operational Data", sortOrder: 2, isDefault: true },
+    ];
+
+    const created = [];
+    for (const pkg of defaultPackages) {
+      const p = await storage.createIntakePackage({ ...pkg, projectId });
+      created.push(p);
+    }
+
+    const defaultItems: Record<string, Array<{ title: string; description: string; required: boolean }>> = {
+      "General Information": [
+        { title: "Organization Chart", description: "Current organizational structure diagram", required: true },
+        { title: "Contact Directory", description: "Key personnel contact information", required: true },
+        { title: "Mission Statement", description: "Current mission and vision statements", required: false },
+      ],
+      "Financial Documents": [
+        { title: "Annual Budget", description: "Current fiscal year budget document", required: true },
+        { title: "Audit Reports", description: "Most recent financial audit reports", required: true },
+        { title: "Revenue Projections", description: "Revenue forecasts for current and next fiscal year", required: false },
+      ],
+      "Operational Data": [
+        { title: "Performance Metrics", description: "Key performance indicators and benchmarks", required: true },
+        { title: "Service Delivery Reports", description: "Recent service delivery statistics", required: true },
+        { title: "Staffing Analysis", description: "Current staffing levels and deployment data", required: false },
+      ],
+    };
+
+    for (const pkg of created) {
+      const items = defaultItems[pkg.name] || [];
+      let sortOrder = 0;
+      for (const item of items) {
+        await storage.createIntakeItem({
+          packageId: pkg.id,
+          title: item.title,
+          description: item.description,
+          required: item.required,
+          sortOrder: sortOrder++,
+          status: "Not Sent",
+        });
+      }
+    }
+
+    res.status(201).json({ message: "Data collection initialized", packages: created });
+  });
+
+  app.post("/api/intake-items/:id/publish-all", async (req, res) => {
+    const packageId = Number(req.params.id);
+    const items = await storage.getIntakeItems(packageId);
+    const userId = (req as any).session?.userId ?? 1;
+    const updated = [];
+    for (const item of items) {
+      if (item.status === "Not Sent") {
+        const u = await storage.updateIntakeItem(item.id, { status: "Sent" });
+        await storage.createIntakeStatusHistory({
+          intakeItemId: item.id,
+          oldStatus: "Not Sent",
+          newStatus: "Sent",
+          changedByUserId: userId,
+        });
+        updated.push(u);
+      }
+    }
+    res.json({ updated: updated.length });
   });
 
   return httpServer;

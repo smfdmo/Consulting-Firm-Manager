@@ -37,6 +37,14 @@ import {
   type InsertStationAnalysis, type StationAnalysis,
   type InsertComplianceBenchmark, type ComplianceBenchmark,
   type InsertSocSection, type SocSection,
+  intakePackages, intakeItems, intakeSubmissions, submissionFiles, intakeComments, intakeStatusHistory, notifications,
+  type InsertIntakePackage, type IntakePackage,
+  type InsertIntakeItem, type IntakeItem,
+  type InsertIntakeSubmission, type IntakeSubmission,
+  type InsertSubmissionFile, type SubmissionFile,
+  type InsertIntakeComment, type IntakeComment,
+  type InsertIntakeStatusHistory, type IntakeStatusHistory,
+  type InsertNotification, type Notification,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -223,6 +231,35 @@ export interface IStorage {
   createSocSection(data: InsertSocSection): Promise<SocSection>;
   updateSocSection(id: number, data: Partial<InsertSocSection>): Promise<SocSection | undefined>;
   deleteSocSection(id: number): Promise<void>;
+
+  getIntakePackages(projectId: number): Promise<IntakePackage[]>;
+  createIntakePackage(data: InsertIntakePackage): Promise<IntakePackage>;
+  updateIntakePackage(id: number, data: Partial<InsertIntakePackage>): Promise<IntakePackage | undefined>;
+  deleteIntakePackage(id: number): Promise<void>;
+
+  getIntakeItems(packageId: number): Promise<IntakeItem[]>;
+  getIntakeItem(id: number): Promise<IntakeItem | undefined>;
+  createIntakeItem(data: InsertIntakeItem): Promise<IntakeItem>;
+  updateIntakeItem(id: number, data: Partial<InsertIntakeItem>): Promise<IntakeItem | undefined>;
+  deleteIntakeItem(id: number): Promise<void>;
+
+  getIntakeSubmissions(itemId: number): Promise<IntakeSubmission[]>;
+  createIntakeSubmission(data: InsertIntakeSubmission): Promise<IntakeSubmission>;
+
+  getSubmissionFiles(submissionId: number): Promise<SubmissionFile[]>;
+  getSubmissionFile(id: number): Promise<SubmissionFile | undefined>;
+  createSubmissionFile(data: InsertSubmissionFile): Promise<SubmissionFile>;
+
+  getIntakeComments(itemId: number): Promise<IntakeComment[]>;
+  createIntakeComment(data: InsertIntakeComment): Promise<IntakeComment>;
+
+  createIntakeStatusHistory(data: InsertIntakeStatusHistory): Promise<IntakeStatusHistory>;
+  getIntakeStatusHistory(itemId: number): Promise<IntakeStatusHistory[]>;
+
+  getNotifications(userId: number): Promise<Notification[]>;
+  createNotification(data: InsertNotification): Promise<Notification>;
+  markNotificationRead(id: number): Promise<void>;
+  getUnreadNotificationCount(userId: number): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1025,6 +1062,109 @@ export class DatabaseStorage implements IStorage {
   }
   async deleteSocSection(id: number): Promise<void> {
     await db.delete(socSections).where(eq(socSections.id, id));
+  }
+
+  async getIntakePackages(projectId: number): Promise<IntakePackage[]> {
+    return db.select().from(intakePackages).where(eq(intakePackages.projectId, projectId)).orderBy(intakePackages.sortOrder);
+  }
+  async createIntakePackage(data: InsertIntakePackage): Promise<IntakePackage> {
+    const [item] = await db.insert(intakePackages).values(data).returning();
+    return item;
+  }
+  async updateIntakePackage(id: number, data: Partial<InsertIntakePackage>): Promise<IntakePackage | undefined> {
+    const [item] = await db.update(intakePackages).set(data).where(eq(intakePackages.id, id)).returning();
+    return item;
+  }
+  async deleteIntakePackage(id: number): Promise<void> {
+    const items = await db.select().from(intakeItems).where(eq(intakeItems.packageId, id));
+    for (const item of items) {
+      await db.delete(intakeComments).where(eq(intakeComments.intakeItemId, item.id));
+      await db.delete(intakeStatusHistory).where(eq(intakeStatusHistory.intakeItemId, item.id));
+      const subs = await db.select().from(intakeSubmissions).where(eq(intakeSubmissions.intakeItemId, item.id));
+      for (const sub of subs) {
+        await db.delete(submissionFiles).where(eq(submissionFiles.submissionId, sub.id));
+      }
+      await db.delete(intakeSubmissions).where(eq(intakeSubmissions.intakeItemId, item.id));
+    }
+    await db.delete(intakeItems).where(eq(intakeItems.packageId, id));
+    await db.delete(intakePackages).where(eq(intakePackages.id, id));
+  }
+
+  async getIntakeItems(packageId: number): Promise<IntakeItem[]> {
+    return db.select().from(intakeItems).where(eq(intakeItems.packageId, packageId)).orderBy(intakeItems.sortOrder);
+  }
+  async getIntakeItem(id: number): Promise<IntakeItem | undefined> {
+    const [item] = await db.select().from(intakeItems).where(eq(intakeItems.id, id));
+    return item;
+  }
+  async createIntakeItem(data: InsertIntakeItem): Promise<IntakeItem> {
+    const [item] = await db.insert(intakeItems).values(data).returning();
+    return item;
+  }
+  async updateIntakeItem(id: number, data: Partial<InsertIntakeItem>): Promise<IntakeItem | undefined> {
+    const [item] = await db.update(intakeItems).set({ ...data, updatedAt: new Date() }).where(eq(intakeItems.id, id)).returning();
+    return item;
+  }
+  async deleteIntakeItem(id: number): Promise<void> {
+    await db.delete(intakeComments).where(eq(intakeComments.intakeItemId, id));
+    await db.delete(intakeStatusHistory).where(eq(intakeStatusHistory.intakeItemId, id));
+    const subs = await db.select().from(intakeSubmissions).where(eq(intakeSubmissions.intakeItemId, id));
+    for (const sub of subs) {
+      await db.delete(submissionFiles).where(eq(submissionFiles.submissionId, sub.id));
+    }
+    await db.delete(intakeSubmissions).where(eq(intakeSubmissions.intakeItemId, id));
+    await db.delete(intakeItems).where(eq(intakeItems.id, id));
+  }
+
+  async getIntakeSubmissions(itemId: number): Promise<IntakeSubmission[]> {
+    return db.select().from(intakeSubmissions).where(eq(intakeSubmissions.intakeItemId, itemId)).orderBy(desc(intakeSubmissions.submittedAt));
+  }
+  async createIntakeSubmission(data: InsertIntakeSubmission): Promise<IntakeSubmission> {
+    const [item] = await db.insert(intakeSubmissions).values(data).returning();
+    return item;
+  }
+
+  async getSubmissionFiles(submissionId: number): Promise<SubmissionFile[]> {
+    return db.select().from(submissionFiles).where(eq(submissionFiles.submissionId, submissionId));
+  }
+  async getSubmissionFile(id: number): Promise<SubmissionFile | undefined> {
+    const [file] = await db.select().from(submissionFiles).where(eq(submissionFiles.id, id));
+    return file;
+  }
+  async createSubmissionFile(data: InsertSubmissionFile): Promise<SubmissionFile> {
+    const [item] = await db.insert(submissionFiles).values(data).returning();
+    return item;
+  }
+
+  async getIntakeComments(itemId: number): Promise<IntakeComment[]> {
+    return db.select().from(intakeComments).where(eq(intakeComments.intakeItemId, itemId)).orderBy(desc(intakeComments.createdAt));
+  }
+  async createIntakeComment(data: InsertIntakeComment): Promise<IntakeComment> {
+    const [item] = await db.insert(intakeComments).values(data).returning();
+    return item;
+  }
+
+  async createIntakeStatusHistory(data: InsertIntakeStatusHistory): Promise<IntakeStatusHistory> {
+    const [item] = await db.insert(intakeStatusHistory).values(data).returning();
+    return item;
+  }
+  async getIntakeStatusHistory(itemId: number): Promise<IntakeStatusHistory[]> {
+    return db.select().from(intakeStatusHistory).where(eq(intakeStatusHistory.intakeItemId, itemId)).orderBy(desc(intakeStatusHistory.changedAt));
+  }
+
+  async getNotifications(userId: number): Promise<Notification[]> {
+    return db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt));
+  }
+  async createNotification(data: InsertNotification): Promise<Notification> {
+    const [item] = await db.insert(notifications).values(data).returning();
+    return item;
+  }
+  async markNotificationRead(id: number): Promise<void> {
+    await db.update(notifications).set({ isRead: true }).where(eq(notifications.id, id));
+  }
+  async getUnreadNotificationCount(userId: number): Promise<number> {
+    const result = await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+    return result.length;
   }
 }
 
