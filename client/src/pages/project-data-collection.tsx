@@ -12,6 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatDate } from "@/lib/formatters";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   ArrowLeft, Plus, FolderOpen, Send, FileText, Upload, Download,
   CheckCircle2, Clock, Eye, RotateCcw, MessageSquare, Trash2, Loader2,
@@ -120,6 +121,131 @@ function ReadinessSummary({ projectId }: { projectId: number }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function AdminContactEntriesView({ itemId }: { itemId: number }) {
+  const { data: entries = [], isLoading } = useQuery<any[]>({
+    queryKey: ["admin-contact-entries", itemId],
+    queryFn: async () => {
+      const res = await fetch(`/api/portal/contact-entries/${itemId}`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  if (isLoading) return <Skeleton className="h-8 w-full" />;
+  
+  const clientEntries = entries.filter((e: any) => e.contactType === "client" || (!e.contactType));
+  const incidentDataEntries = entries.filter((e: any) => e.contactType === "incident_data" || e.contactType === "data_contact");
+  const gisEntries = entries.filter((e: any) => e.contactType === "gis_files");
+  const totalEntries = entries.length;
+
+  if (totalEntries === 0) {
+    return (
+      <div className="text-xs text-muted-foreground italic py-2" data-testid={`text-no-contacts-${itemId}`}>
+        No online form entries submitted yet.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3" data-testid={`admin-contact-entries-${itemId}`}>
+      <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+        <Users className="w-3.5 h-3.5" />
+        Online Form Entries ({totalEntries} contact{totalEntries !== 1 ? "s" : ""})
+      </h4>
+
+      {clientEntries.length > 0 && (
+        <div>
+          <div className="text-[11px] font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Client Contacts</div>
+          <div className="border rounded overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/40">
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Name</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Agency</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Title/Rank</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">E-Mail</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Office Phone</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Cell Phone</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold text-center">Dropbox</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {clientEntries.map((entry: any) => (
+                  <TableRow key={entry.id} data-testid={`admin-contact-row-${entry.id}`}>
+                    <TableCell className="py-1 px-2 text-xs font-medium">{entry.name}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.agency || ""}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.titleRank || ""}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.email || ""}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.officePhone || ""}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.cellPhone || ""}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs text-center">{entry.needsDropbox ? "X" : ""}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
+
+      {incidentDataEntries.length > 0 && (
+        <div>
+          <div className="text-[11px] font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Incident Data Contacts</div>
+          <div className="border rounded overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/40">
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Name</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">E-Mail</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Office Phone</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Cell Phone</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {incidentDataEntries.map((entry: any) => (
+                  <TableRow key={entry.id} data-testid={`admin-data-contact-row-${entry.id}`}>
+                    <TableCell className="py-1 px-2 text-xs font-medium">{entry.name}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.email || ""}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.officePhone || ""}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.cellPhone || ""}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
+
+      {gisEntries.length > 0 && (
+        <div>
+          <div className="text-[11px] font-semibold text-muted-foreground mb-1 uppercase tracking-wider">GIS Files Contacts</div>
+          <div className="border rounded overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/40">
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Name</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">E-Mail</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Office Phone</TableHead>
+                  <TableHead className="py-1 px-2 text-[10px] font-semibold">Cell Phone</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {gisEntries.map((entry: any) => (
+                  <TableRow key={entry.id} data-testid={`admin-gis-contact-row-${entry.id}`}>
+                    <TableCell className="py-1 px-2 text-xs font-medium">{entry.name}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.email || ""}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.officePhone || ""}</TableCell>
+                    <TableCell className="py-1 px-2 text-xs">{entry.cellPhone || ""}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -264,6 +390,7 @@ function ItemRow({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-sm" data-testid={`text-item-title-${item.id}`}>{item.title}</span>
             {item.required && <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-300">Required</Badge>}
+            {(item.itemType === "both" || item.itemType === "online_form") && <Badge variant="outline" className="text-xs text-blue-600 dark:text-blue-400 border-blue-300">Online Form</Badge>}
             {isOverdue && <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-400"><AlertTriangle className="w-3 h-3 mr-0.5" />Overdue</Badge>}
           </div>
           {item.description && <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.description}</p>}
@@ -488,6 +615,10 @@ function ItemRow({
               ))}
             </div>
           ) : null}
+
+          {(item.itemType === "both" || item.itemType === "online_form") && (
+            <AdminContactEntriesView itemId={item.id} />
+          )}
 
           {commentOpen && (
             <div className="space-y-2">
