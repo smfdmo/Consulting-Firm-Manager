@@ -100,7 +100,7 @@ export default function AssociatePortal({ user, onExitViewAs }: { user: any; onE
       <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <img src={spsLogo} alt="SPS" className="h-9 object-contain" data-testid="img-portal-logo" />
+            <img src={spsLogo} alt="SPS" className="h-14 object-contain" data-testid="img-portal-logo" />
             <div className="h-8 w-px bg-border" />
             <div>
               <h1 className="font-semibold text-lg" data-testid="text-portal-name">{associate.name}</h1>

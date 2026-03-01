@@ -48,7 +48,7 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center space-y-2">
-          <img src={spsLogo} alt="Strategic Public Safety Solutions" className="mx-auto h-20 object-contain" data-testid="img-login-logo" />
+          <img src={spsLogo} alt="Strategic Public Safety Solutions" className="mx-auto h-32 object-contain" data-testid="img-login-logo" />
           <CardTitle className="text-xl">Consulting Firm Manager</CardTitle>
         </CardHeader>
         <CardContent>

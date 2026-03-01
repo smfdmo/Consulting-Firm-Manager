@@ -41,7 +41,7 @@ function PortalContent({ data, isViewingAs, onExitViewAs }: { data: any; isViewi
 
       <header className="border-b bg-card">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center gap-3">
-          <img src={spsLogo} alt="SPS" className="h-9 object-contain" data-testid="img-portal-logo" />
+          <img src={spsLogo} alt="SPS" className="h-14 object-contain" data-testid="img-portal-logo" />
           <div className="h-8 w-px bg-border" />
           <div>
             <h1 className="text-lg font-semibold" data-testid="text-portal-client-name">{client.name}</h1>

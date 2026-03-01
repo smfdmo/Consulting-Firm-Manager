@@ -180,7 +180,7 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-3">
-          <img src={spsLogo} alt="SPS" className="h-10 object-contain" data-testid="img-sidebar-logo" />
+          <img src={spsLogo} alt="SPS" className="h-16 object-contain" data-testid="img-sidebar-logo" />
         </div>
       </SidebarHeader>
 
