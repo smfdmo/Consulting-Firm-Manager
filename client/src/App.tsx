@@ -23,6 +23,10 @@ import ProjectDetail from "@/pages/project-detail";
 import ClientDetail from "@/pages/client-detail";
 import Login from "@/pages/login";
 import AssociatePortal from "@/pages/associate-portal";
+import StrategicPlanPage from "@/pages/strategic-plan";
+import SocReportPage from "@/pages/soc-report";
+import StrategicPlansList from "@/pages/strategic-plans-list";
+import SocReportsList from "@/pages/soc-reports-list";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type ViewAsContextType = {
@@ -51,6 +55,10 @@ function AdminRouter() {
       <Route path="/clients/:id" component={ClientDetail} />
       <Route path="/clients" component={Clients} />
       <Route path="/associates" component={Associates} />
+      <Route path="/strategic-plans" component={StrategicPlansList} />
+      <Route path="/strategic-plan/:projectId" component={StrategicPlanPage} />
+      <Route path="/soc-reports" component={SocReportsList} />
+      <Route path="/soc-report/:projectId" component={SocReportPage} />
       <Route path="/projects/:id" component={ProjectDetail} />
       <Route path="/projects" component={Projects} />
       <Route path="/tasks" component={Tasks} />

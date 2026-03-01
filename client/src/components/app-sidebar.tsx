@@ -17,6 +17,8 @@ import {
   Sun,
   LogOut,
   Eye,
+  Target,
+  Shield,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -111,6 +113,11 @@ const mainItems = [
 const trackingItems = [
   { title: "Time Tracking", url: "/time", icon: Clock },
   { title: "Expenses", url: "/expenses", icon: Receipt },
+];
+
+const planningItems = [
+  { title: "Strategic Plans", url: "/strategic-plans", icon: Target },
+  { title: "Standards of Cover", url: "/soc-reports", icon: Shield },
 ];
 
 const billingItems = [
@@ -210,6 +217,27 @@ export function AppSidebar() {
                     data-active={location.startsWith(item.url)}
                   >
                     <Link href={item.url} data-testid={`link-${item.title.toLowerCase().replace(" ", "-")}`}>
+                      <item.icon className="w-4 h-4" />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Planning</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {planningItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton
+                    asChild
+                    data-active={location.startsWith(item.url)}
+                  >
+                    <Link href={item.url} data-testid={`link-${item.title.toLowerCase().replace(/ /g, "-")}`}>
                       <item.icon className="w-4 h-4" />
                       <span>{item.title}</span>
                     </Link>

@@ -17,7 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   ArrowLeft, Plus, Calendar, DollarSign, Users, UserPlus, X,
-  CalendarClock, FolderKanban, ListTodo, MessageSquare, Trash2, Clock, Upload, Loader2,
+  CalendarClock, FolderKanban, ListTodo, MessageSquare, Trash2, Clock, Upload, Loader2, Target, Shield,
 } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate, getPriorityColor, getEntityBadge } from "@/lib/formatters";
 import { Link, useRoute } from "wouter";
@@ -344,6 +344,16 @@ export default function ProjectDetail() {
           <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-project-detail-name">{project.name}</h1>
           <Badge variant="secondary" className={getStatusColor(project.status || "pipeline")}>{project.status}</Badge>
           <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
+          <Link href={`/strategic-plan/${projectId}`}>
+            <Button variant="outline" size="sm" data-testid="button-strategic-plan">
+              <Target className="w-3.5 h-3.5 mr-1" />Strategic Plan
+            </Button>
+          </Link>
+          <Link href={`/soc-report/${projectId}`}>
+            <Button variant="outline" size="sm" data-testid="button-soc-report">
+              <Shield className="w-3.5 h-3.5 mr-1" />Standards of Cover
+            </Button>
+          </Link>
         </div>
         <p className="text-sm text-muted-foreground mt-1" data-testid="text-project-detail-client">
           {clientMap[project.clientId] || "Unknown Client"}

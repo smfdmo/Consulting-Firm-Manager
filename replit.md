@@ -40,10 +40,26 @@ A full-stack web application for managing a consulting operation with two entiti
 ## Client Logos
 Client logos are imported from `attached_assets/` via Vite's `@assets` alias and mapped by client name in `client/src/pages/clients.tsx`. All 9 clients have logos.
 
+## Modules
+
+### Strategic Planning Module
+- Tables: `strategic_plans`, `swot_items`, `stakeholder_inputs`, `mission_vision_values`, `goals`, `objectives`, `implementation_items`, `performance_metrics`, `plan_sections`
+- All tied to project/client via `strategic_plans.projectId` and `strategic_plans.clientId`
+- API: `/api/strategic-plans`, `/api/projects/:projectId/strategic-plan`, CRUD for each sub-entity
+- Frontend: `/strategic-plans` (listing), `/strategic-plan/:projectId` (tabbed editor)
+- Tabs: SWOT, Stakeholders, Mission/Vision/Values, Goals & Objectives, Metrics, Sections
+
+### Standards of Cover Module
+- Tables: `soc_reports`, `community_profiles`, `risk_assessments`, `call_volume_data`, `deployment_analysis`, `staffing_scenarios`, `apparatus_inventory`, `station_analysis`, `compliance_benchmarks`, `soc_sections`
+- All tied to project/client via `soc_reports.projectId` and `soc_reports.clientId`
+- API: `/api/soc-reports`, `/api/projects/:projectId/soc-report`, CRUD for each sub-entity
+- Frontend: `/soc-reports` (listing), `/soc-report/:projectId` (tabbed editor)
+- Tabs: Community Profile, Risk Assessment, Call Volume, Deployment, Staffing, Apparatus, Stations, Compliance, Sections
+
 ## File Structure
 ```
 client/src/
-  components/app-sidebar.tsx  - Navigation sidebar
+  components/app-sidebar.tsx  - Navigation sidebar (Overview, Planning, Tracking, Billing groups)
   components/image-upload.tsx  - Reusable image upload component (drag-drop, file picker, URL paste)
   lib/formatters.ts           - Currency, date, status formatting
   pages/
@@ -55,6 +71,10 @@ client/src/
     associates.tsx            - Independent contractors and owners (tabs: Projects, Invoices, Time Tracking, Edit)
     projects.tsx              - Project management (clickable project names → detail page)
     project-detail.tsx        - Project detail page: inline task creation, updates timeline, team assignments
+    strategic-plan.tsx        - Strategic Planning tabbed editor (SWOT, Stakeholders, MVV, Goals, Metrics, Sections)
+    strategic-plans-list.tsx  - Strategic Plans listing page
+    soc-report.tsx            - Standards of Cover tabbed editor (Community, Risk, Call Volume, Deployment, Staffing, Apparatus, Stations, Compliance, Sections)
+    soc-reports-list.tsx      - SOC Reports listing page
     tasks.tsx                 - Task tracking
     time-tracking.tsx         - Time entry logging
     expenses.tsx              - Expense tracking

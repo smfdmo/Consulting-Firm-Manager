@@ -2,6 +2,8 @@ import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import {
   clients, contacts, associates, projects, projectAssignments, associateInvoices, projectUpdates, tasks, timeEntries, expenses, invoices, invoiceLineItems, payments, progressSnapshots,
+  strategicPlans, swotItems, stakeholderInputs, missionVisionValues, goals, objectives, implementationItems, performanceMetrics, planSections,
+  socReports, communityProfiles, riskAssessments, callVolumeData, deploymentAnalysis, staffingScenarios, apparatusInventory, stationAnalysis, complianceBenchmarks, socSections,
   type InsertClient, type Client,
   type InsertContact, type Contact,
   type InsertAssociate, type Associate,
@@ -16,6 +18,25 @@ import {
   type InsertInvoiceLineItem, type InvoiceLineItem,
   type InsertPayment, type Payment,
   type InsertProgressSnapshot, type ProgressSnapshot,
+  type InsertStrategicPlan, type StrategicPlan,
+  type InsertSwotItem, type SwotItem,
+  type InsertStakeholderInput, type StakeholderInput,
+  type InsertMissionVisionValue, type MissionVisionValue,
+  type InsertGoal, type Goal,
+  type InsertObjective, type Objective,
+  type InsertImplementationItem, type ImplementationItem,
+  type InsertPerformanceMetric, type PerformanceMetric,
+  type InsertPlanSection, type PlanSection,
+  type InsertSocReport, type SocReport,
+  type InsertCommunityProfile, type CommunityProfile,
+  type InsertRiskAssessment, type RiskAssessment,
+  type InsertCallVolumeData, type CallVolumeData,
+  type InsertDeploymentAnalysis, type DeploymentAnalysis,
+  type InsertStaffingScenario, type StaffingScenario,
+  type InsertApparatusInventory, type ApparatusInventory,
+  type InsertStationAnalysis, type StationAnalysis,
+  type InsertComplianceBenchmark, type ComplianceBenchmark,
+  type InsertSocSection, type SocSection,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -105,6 +126,103 @@ export interface IStorage {
   getInvoicesByProject(projectId: number): Promise<Invoice[]>;
 
   getDashboardStats(): Promise<any>;
+
+  getStrategicPlanByProject(projectId: number): Promise<StrategicPlan | undefined>;
+  createStrategicPlan(data: InsertStrategicPlan): Promise<StrategicPlan>;
+  updateStrategicPlan(id: number, data: Partial<InsertStrategicPlan>): Promise<StrategicPlan | undefined>;
+  getStrategicPlans(): Promise<StrategicPlan[]>;
+
+  getSwotItems(planId: number): Promise<SwotItem[]>;
+  createSwotItem(data: InsertSwotItem): Promise<SwotItem>;
+  updateSwotItem(id: number, data: Partial<InsertSwotItem>): Promise<SwotItem | undefined>;
+  deleteSwotItem(id: number): Promise<void>;
+
+  getStakeholderInputs(planId: number): Promise<StakeholderInput[]>;
+  createStakeholderInput(data: InsertStakeholderInput): Promise<StakeholderInput>;
+  updateStakeholderInput(id: number, data: Partial<InsertStakeholderInput>): Promise<StakeholderInput | undefined>;
+  deleteStakeholderInput(id: number): Promise<void>;
+
+  getMissionVisionValues(planId: number): Promise<MissionVisionValue[]>;
+  createMissionVisionValue(data: InsertMissionVisionValue): Promise<MissionVisionValue>;
+  updateMissionVisionValue(id: number, data: Partial<InsertMissionVisionValue>): Promise<MissionVisionValue | undefined>;
+  deleteMissionVisionValue(id: number): Promise<void>;
+
+  getGoals(planId: number): Promise<Goal[]>;
+  createGoal(data: InsertGoal): Promise<Goal>;
+  updateGoal(id: number, data: Partial<InsertGoal>): Promise<Goal | undefined>;
+  deleteGoal(id: number): Promise<void>;
+
+  getObjectives(goalId: number): Promise<Objective[]>;
+  getObjectivesByPlan(planId: number): Promise<Objective[]>;
+  createObjective(data: InsertObjective): Promise<Objective>;
+  updateObjective(id: number, data: Partial<InsertObjective>): Promise<Objective | undefined>;
+  deleteObjective(id: number): Promise<void>;
+
+  getImplementationItems(objectiveId: number): Promise<ImplementationItem[]>;
+  getImplementationItemsByPlan(planId: number): Promise<ImplementationItem[]>;
+  createImplementationItem(data: InsertImplementationItem): Promise<ImplementationItem>;
+  updateImplementationItem(id: number, data: Partial<InsertImplementationItem>): Promise<ImplementationItem | undefined>;
+  deleteImplementationItem(id: number): Promise<void>;
+
+  getPerformanceMetrics(planId: number): Promise<PerformanceMetric[]>;
+  createPerformanceMetric(data: InsertPerformanceMetric): Promise<PerformanceMetric>;
+  updatePerformanceMetric(id: number, data: Partial<InsertPerformanceMetric>): Promise<PerformanceMetric | undefined>;
+  deletePerformanceMetric(id: number): Promise<void>;
+
+  getPlanSections(planId: number): Promise<PlanSection[]>;
+  createPlanSection(data: InsertPlanSection): Promise<PlanSection>;
+  updatePlanSection(id: number, data: Partial<InsertPlanSection>): Promise<PlanSection | undefined>;
+  deletePlanSection(id: number): Promise<void>;
+
+  getSocReportByProject(projectId: number): Promise<SocReport | undefined>;
+  createSocReport(data: InsertSocReport): Promise<SocReport>;
+  updateSocReport(id: number, data: Partial<InsertSocReport>): Promise<SocReport | undefined>;
+  getSocReports(): Promise<SocReport[]>;
+
+  getCommunityProfiles(socReportId: number): Promise<CommunityProfile[]>;
+  createCommunityProfile(data: InsertCommunityProfile): Promise<CommunityProfile>;
+  updateCommunityProfile(id: number, data: Partial<InsertCommunityProfile>): Promise<CommunityProfile | undefined>;
+  deleteCommunityProfile(id: number): Promise<void>;
+
+  getRiskAssessments(socReportId: number): Promise<RiskAssessment[]>;
+  createRiskAssessment(data: InsertRiskAssessment): Promise<RiskAssessment>;
+  updateRiskAssessment(id: number, data: Partial<InsertRiskAssessment>): Promise<RiskAssessment | undefined>;
+  deleteRiskAssessment(id: number): Promise<void>;
+
+  getCallVolumeData(socReportId: number): Promise<CallVolumeData[]>;
+  createCallVolumeData(data: InsertCallVolumeData): Promise<CallVolumeData>;
+  updateCallVolumeData(id: number, data: Partial<InsertCallVolumeData>): Promise<CallVolumeData | undefined>;
+  deleteCallVolumeData(id: number): Promise<void>;
+
+  getDeploymentAnalysis(socReportId: number): Promise<DeploymentAnalysis[]>;
+  createDeploymentAnalysis(data: InsertDeploymentAnalysis): Promise<DeploymentAnalysis>;
+  updateDeploymentAnalysis(id: number, data: Partial<InsertDeploymentAnalysis>): Promise<DeploymentAnalysis | undefined>;
+  deleteDeploymentAnalysis(id: number): Promise<void>;
+
+  getStaffingScenarios(socReportId: number): Promise<StaffingScenario[]>;
+  createStaffingScenario(data: InsertStaffingScenario): Promise<StaffingScenario>;
+  updateStaffingScenario(id: number, data: Partial<InsertStaffingScenario>): Promise<StaffingScenario | undefined>;
+  deleteStaffingScenario(id: number): Promise<void>;
+
+  getApparatusInventory(socReportId: number): Promise<ApparatusInventory[]>;
+  createApparatusInventory(data: InsertApparatusInventory): Promise<ApparatusInventory>;
+  updateApparatusInventory(id: number, data: Partial<InsertApparatusInventory>): Promise<ApparatusInventory | undefined>;
+  deleteApparatusInventory(id: number): Promise<void>;
+
+  getStationAnalysis(socReportId: number): Promise<StationAnalysis[]>;
+  createStationAnalysis(data: InsertStationAnalysis): Promise<StationAnalysis>;
+  updateStationAnalysis(id: number, data: Partial<InsertStationAnalysis>): Promise<StationAnalysis | undefined>;
+  deleteStationAnalysis(id: number): Promise<void>;
+
+  getComplianceBenchmarks(socReportId: number): Promise<ComplianceBenchmark[]>;
+  createComplianceBenchmark(data: InsertComplianceBenchmark): Promise<ComplianceBenchmark>;
+  updateComplianceBenchmark(id: number, data: Partial<InsertComplianceBenchmark>): Promise<ComplianceBenchmark | undefined>;
+  deleteComplianceBenchmark(id: number): Promise<void>;
+
+  getSocSections(socReportId: number): Promise<SocSection[]>;
+  createSocSection(data: InsertSocSection): Promise<SocSection>;
+  updateSocSection(id: number, data: Partial<InsertSocSection>): Promise<SocSection | undefined>;
+  deleteSocSection(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -600,6 +718,313 @@ export class DatabaseStorage implements IStorage {
 
   async getInvoicesByProject(projectId: number): Promise<Invoice[]> {
     return db.select().from(invoices).where(eq(invoices.projectId, projectId)).orderBy(desc(invoices.createdAt));
+  }
+
+  async getStrategicPlanByProject(projectId: number): Promise<StrategicPlan | undefined> {
+    const [plan] = await db.select().from(strategicPlans).where(eq(strategicPlans.projectId, projectId));
+    return plan;
+  }
+  async createStrategicPlan(data: InsertStrategicPlan): Promise<StrategicPlan> {
+    const [plan] = await db.insert(strategicPlans).values(data).returning();
+    return plan;
+  }
+  async updateStrategicPlan(id: number, data: Partial<InsertStrategicPlan>): Promise<StrategicPlan | undefined> {
+    const [plan] = await db.update(strategicPlans).set(data).where(eq(strategicPlans.id, id)).returning();
+    return plan;
+  }
+  async getStrategicPlans(): Promise<StrategicPlan[]> {
+    return db.select().from(strategicPlans).orderBy(desc(strategicPlans.createdAt));
+  }
+
+  async getSwotItems(planId: number): Promise<SwotItem[]> {
+    return db.select().from(swotItems).where(eq(swotItems.planId, planId)).orderBy(swotItems.sortOrder);
+  }
+  async createSwotItem(data: InsertSwotItem): Promise<SwotItem> {
+    const [item] = await db.insert(swotItems).values(data).returning();
+    return item;
+  }
+  async updateSwotItem(id: number, data: Partial<InsertSwotItem>): Promise<SwotItem | undefined> {
+    const [item] = await db.update(swotItems).set(data).where(eq(swotItems.id, id)).returning();
+    return item;
+  }
+  async deleteSwotItem(id: number): Promise<void> {
+    await db.delete(swotItems).where(eq(swotItems.id, id));
+  }
+
+  async getStakeholderInputs(planId: number): Promise<StakeholderInput[]> {
+    return db.select().from(stakeholderInputs).where(eq(stakeholderInputs.planId, planId));
+  }
+  async createStakeholderInput(data: InsertStakeholderInput): Promise<StakeholderInput> {
+    const [item] = await db.insert(stakeholderInputs).values(data).returning();
+    return item;
+  }
+  async updateStakeholderInput(id: number, data: Partial<InsertStakeholderInput>): Promise<StakeholderInput | undefined> {
+    const [item] = await db.update(stakeholderInputs).set(data).where(eq(stakeholderInputs.id, id)).returning();
+    return item;
+  }
+  async deleteStakeholderInput(id: number): Promise<void> {
+    await db.delete(stakeholderInputs).where(eq(stakeholderInputs.id, id));
+  }
+
+  async getMissionVisionValues(planId: number): Promise<MissionVisionValue[]> {
+    return db.select().from(missionVisionValues).where(eq(missionVisionValues.planId, planId));
+  }
+  async createMissionVisionValue(data: InsertMissionVisionValue): Promise<MissionVisionValue> {
+    const [item] = await db.insert(missionVisionValues).values(data).returning();
+    return item;
+  }
+  async updateMissionVisionValue(id: number, data: Partial<InsertMissionVisionValue>): Promise<MissionVisionValue | undefined> {
+    const [item] = await db.update(missionVisionValues).set(data).where(eq(missionVisionValues.id, id)).returning();
+    return item;
+  }
+  async deleteMissionVisionValue(id: number): Promise<void> {
+    await db.delete(missionVisionValues).where(eq(missionVisionValues.id, id));
+  }
+
+  async getGoals(planId: number): Promise<Goal[]> {
+    return db.select().from(goals).where(eq(goals.planId, planId)).orderBy(goals.sortOrder);
+  }
+  async createGoal(data: InsertGoal): Promise<Goal> {
+    const [item] = await db.insert(goals).values(data).returning();
+    return item;
+  }
+  async updateGoal(id: number, data: Partial<InsertGoal>): Promise<Goal | undefined> {
+    const [item] = await db.update(goals).set(data).where(eq(goals.id, id)).returning();
+    return item;
+  }
+  async deleteGoal(id: number): Promise<void> {
+    const goalObjectives = await db.select().from(objectives).where(eq(objectives.goalId, id));
+    for (const obj of goalObjectives) {
+      await db.delete(implementationItems).where(eq(implementationItems.objectiveId, obj.id));
+    }
+    await db.delete(objectives).where(eq(objectives.goalId, id));
+    await db.delete(goals).where(eq(goals.id, id));
+  }
+
+  async getObjectives(goalId: number): Promise<Objective[]> {
+    return db.select().from(objectives).where(eq(objectives.goalId, goalId)).orderBy(objectives.sortOrder);
+  }
+  async getObjectivesByPlan(planId: number): Promise<Objective[]> {
+    const planGoals = await this.getGoals(planId);
+    const goalIds = planGoals.map(g => g.id);
+    if (goalIds.length === 0) return [];
+    const allObjectives = await db.select().from(objectives);
+    return allObjectives.filter(o => goalIds.includes(o.goalId));
+  }
+  async createObjective(data: InsertObjective): Promise<Objective> {
+    const [item] = await db.insert(objectives).values(data).returning();
+    return item;
+  }
+  async updateObjective(id: number, data: Partial<InsertObjective>): Promise<Objective | undefined> {
+    const [item] = await db.update(objectives).set(data).where(eq(objectives.id, id)).returning();
+    return item;
+  }
+  async deleteObjective(id: number): Promise<void> {
+    await db.delete(implementationItems).where(eq(implementationItems.objectiveId, id));
+    await db.delete(objectives).where(eq(objectives.id, id));
+  }
+
+  async getImplementationItems(objectiveId: number): Promise<ImplementationItem[]> {
+    return db.select().from(implementationItems).where(eq(implementationItems.objectiveId, objectiveId)).orderBy(implementationItems.sortOrder);
+  }
+  async getImplementationItemsByPlan(planId: number): Promise<ImplementationItem[]> {
+    const planObjectives = await this.getObjectivesByPlan(planId);
+    const objIds = planObjectives.map(o => o.id);
+    if (objIds.length === 0) return [];
+    const allItems = await db.select().from(implementationItems);
+    return allItems.filter(i => objIds.includes(i.objectiveId));
+  }
+  async createImplementationItem(data: InsertImplementationItem): Promise<ImplementationItem> {
+    const [item] = await db.insert(implementationItems).values(data).returning();
+    return item;
+  }
+  async updateImplementationItem(id: number, data: Partial<InsertImplementationItem>): Promise<ImplementationItem | undefined> {
+    const [item] = await db.update(implementationItems).set(data).where(eq(implementationItems.id, id)).returning();
+    return item;
+  }
+  async deleteImplementationItem(id: number): Promise<void> {
+    await db.delete(implementationItems).where(eq(implementationItems.id, id));
+  }
+
+  async getPerformanceMetrics(planId: number): Promise<PerformanceMetric[]> {
+    return db.select().from(performanceMetrics).where(eq(performanceMetrics.planId, planId));
+  }
+  async createPerformanceMetric(data: InsertPerformanceMetric): Promise<PerformanceMetric> {
+    const [item] = await db.insert(performanceMetrics).values(data).returning();
+    return item;
+  }
+  async updatePerformanceMetric(id: number, data: Partial<InsertPerformanceMetric>): Promise<PerformanceMetric | undefined> {
+    const [item] = await db.update(performanceMetrics).set(data).where(eq(performanceMetrics.id, id)).returning();
+    return item;
+  }
+  async deletePerformanceMetric(id: number): Promise<void> {
+    await db.delete(performanceMetrics).where(eq(performanceMetrics.id, id));
+  }
+
+  async getPlanSections(planId: number): Promise<PlanSection[]> {
+    return db.select().from(planSections).where(eq(planSections.planId, planId)).orderBy(planSections.sortOrder);
+  }
+  async createPlanSection(data: InsertPlanSection): Promise<PlanSection> {
+    const [item] = await db.insert(planSections).values(data).returning();
+    return item;
+  }
+  async updatePlanSection(id: number, data: Partial<InsertPlanSection>): Promise<PlanSection | undefined> {
+    const [item] = await db.update(planSections).set(data).where(eq(planSections.id, id)).returning();
+    return item;
+  }
+  async deletePlanSection(id: number): Promise<void> {
+    await db.delete(planSections).where(eq(planSections.id, id));
+  }
+
+  async getSocReportByProject(projectId: number): Promise<SocReport | undefined> {
+    const [report] = await db.select().from(socReports).where(eq(socReports.projectId, projectId));
+    return report;
+  }
+  async createSocReport(data: InsertSocReport): Promise<SocReport> {
+    const [report] = await db.insert(socReports).values(data).returning();
+    return report;
+  }
+  async updateSocReport(id: number, data: Partial<InsertSocReport>): Promise<SocReport | undefined> {
+    const [report] = await db.update(socReports).set(data).where(eq(socReports.id, id)).returning();
+    return report;
+  }
+  async getSocReports(): Promise<SocReport[]> {
+    return db.select().from(socReports).orderBy(desc(socReports.createdAt));
+  }
+
+  async getCommunityProfiles(socReportId: number): Promise<CommunityProfile[]> {
+    return db.select().from(communityProfiles).where(eq(communityProfiles.socReportId, socReportId));
+  }
+  async createCommunityProfile(data: InsertCommunityProfile): Promise<CommunityProfile> {
+    const [item] = await db.insert(communityProfiles).values(data).returning();
+    return item;
+  }
+  async updateCommunityProfile(id: number, data: Partial<InsertCommunityProfile>): Promise<CommunityProfile | undefined> {
+    const [item] = await db.update(communityProfiles).set(data).where(eq(communityProfiles.id, id)).returning();
+    return item;
+  }
+  async deleteCommunityProfile(id: number): Promise<void> {
+    await db.delete(communityProfiles).where(eq(communityProfiles.id, id));
+  }
+
+  async getRiskAssessments(socReportId: number): Promise<RiskAssessment[]> {
+    return db.select().from(riskAssessments).where(eq(riskAssessments.socReportId, socReportId));
+  }
+  async createRiskAssessment(data: InsertRiskAssessment): Promise<RiskAssessment> {
+    const [item] = await db.insert(riskAssessments).values(data).returning();
+    return item;
+  }
+  async updateRiskAssessment(id: number, data: Partial<InsertRiskAssessment>): Promise<RiskAssessment | undefined> {
+    const [item] = await db.update(riskAssessments).set(data).where(eq(riskAssessments.id, id)).returning();
+    return item;
+  }
+  async deleteRiskAssessment(id: number): Promise<void> {
+    await db.delete(riskAssessments).where(eq(riskAssessments.id, id));
+  }
+
+  async getCallVolumeData(socReportId: number): Promise<CallVolumeData[]> {
+    return db.select().from(callVolumeData).where(eq(callVolumeData.socReportId, socReportId));
+  }
+  async createCallVolumeData(data: InsertCallVolumeData): Promise<CallVolumeData> {
+    const [item] = await db.insert(callVolumeData).values(data).returning();
+    return item;
+  }
+  async updateCallVolumeData(id: number, data: Partial<InsertCallVolumeData>): Promise<CallVolumeData | undefined> {
+    const [item] = await db.update(callVolumeData).set(data).where(eq(callVolumeData.id, id)).returning();
+    return item;
+  }
+  async deleteCallVolumeData(id: number): Promise<void> {
+    await db.delete(callVolumeData).where(eq(callVolumeData.id, id));
+  }
+
+  async getDeploymentAnalysis(socReportId: number): Promise<DeploymentAnalysis[]> {
+    return db.select().from(deploymentAnalysis).where(eq(deploymentAnalysis.socReportId, socReportId));
+  }
+  async createDeploymentAnalysis(data: InsertDeploymentAnalysis): Promise<DeploymentAnalysis> {
+    const [item] = await db.insert(deploymentAnalysis).values(data).returning();
+    return item;
+  }
+  async updateDeploymentAnalysis(id: number, data: Partial<InsertDeploymentAnalysis>): Promise<DeploymentAnalysis | undefined> {
+    const [item] = await db.update(deploymentAnalysis).set(data).where(eq(deploymentAnalysis.id, id)).returning();
+    return item;
+  }
+  async deleteDeploymentAnalysis(id: number): Promise<void> {
+    await db.delete(deploymentAnalysis).where(eq(deploymentAnalysis.id, id));
+  }
+
+  async getStaffingScenarios(socReportId: number): Promise<StaffingScenario[]> {
+    return db.select().from(staffingScenarios).where(eq(staffingScenarios.socReportId, socReportId));
+  }
+  async createStaffingScenario(data: InsertStaffingScenario): Promise<StaffingScenario> {
+    const [item] = await db.insert(staffingScenarios).values(data).returning();
+    return item;
+  }
+  async updateStaffingScenario(id: number, data: Partial<InsertStaffingScenario>): Promise<StaffingScenario | undefined> {
+    const [item] = await db.update(staffingScenarios).set(data).where(eq(staffingScenarios.id, id)).returning();
+    return item;
+  }
+  async deleteStaffingScenario(id: number): Promise<void> {
+    await db.delete(staffingScenarios).where(eq(staffingScenarios.id, id));
+  }
+
+  async getApparatusInventory(socReportId: number): Promise<ApparatusInventory[]> {
+    return db.select().from(apparatusInventory).where(eq(apparatusInventory.socReportId, socReportId));
+  }
+  async createApparatusInventory(data: InsertApparatusInventory): Promise<ApparatusInventory> {
+    const [item] = await db.insert(apparatusInventory).values(data).returning();
+    return item;
+  }
+  async updateApparatusInventory(id: number, data: Partial<InsertApparatusInventory>): Promise<ApparatusInventory | undefined> {
+    const [item] = await db.update(apparatusInventory).set(data).where(eq(apparatusInventory.id, id)).returning();
+    return item;
+  }
+  async deleteApparatusInventory(id: number): Promise<void> {
+    await db.delete(apparatusInventory).where(eq(apparatusInventory.id, id));
+  }
+
+  async getStationAnalysis(socReportId: number): Promise<StationAnalysis[]> {
+    return db.select().from(stationAnalysis).where(eq(stationAnalysis.socReportId, socReportId));
+  }
+  async createStationAnalysis(data: InsertStationAnalysis): Promise<StationAnalysis> {
+    const [item] = await db.insert(stationAnalysis).values(data).returning();
+    return item;
+  }
+  async updateStationAnalysis(id: number, data: Partial<InsertStationAnalysis>): Promise<StationAnalysis | undefined> {
+    const [item] = await db.update(stationAnalysis).set(data).where(eq(stationAnalysis.id, id)).returning();
+    return item;
+  }
+  async deleteStationAnalysis(id: number): Promise<void> {
+    await db.delete(stationAnalysis).where(eq(stationAnalysis.id, id));
+  }
+
+  async getComplianceBenchmarks(socReportId: number): Promise<ComplianceBenchmark[]> {
+    return db.select().from(complianceBenchmarks).where(eq(complianceBenchmarks.socReportId, socReportId));
+  }
+  async createComplianceBenchmark(data: InsertComplianceBenchmark): Promise<ComplianceBenchmark> {
+    const [item] = await db.insert(complianceBenchmarks).values(data).returning();
+    return item;
+  }
+  async updateComplianceBenchmark(id: number, data: Partial<InsertComplianceBenchmark>): Promise<ComplianceBenchmark | undefined> {
+    const [item] = await db.update(complianceBenchmarks).set(data).where(eq(complianceBenchmarks.id, id)).returning();
+    return item;
+  }
+  async deleteComplianceBenchmark(id: number): Promise<void> {
+    await db.delete(complianceBenchmarks).where(eq(complianceBenchmarks.id, id));
+  }
+
+  async getSocSections(socReportId: number): Promise<SocSection[]> {
+    return db.select().from(socSections).where(eq(socSections.socReportId, socReportId)).orderBy(socSections.sortOrder);
+  }
+  async createSocSection(data: InsertSocSection): Promise<SocSection> {
+    const [item] = await db.insert(socSections).values(data).returning();
+    return item;
+  }
+  async updateSocSection(id: number, data: Partial<InsertSocSection>): Promise<SocSection | undefined> {
+    const [item] = await db.update(socSections).set(data).where(eq(socSections.id, id)).returning();
+    return item;
+  }
+  async deleteSocSection(id: number): Promise<void> {
+    await db.delete(socSections).where(eq(socSections.id, id));
   }
 }
 

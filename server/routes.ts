@@ -630,5 +630,323 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  // ==================== Strategic Planning Module Routes ====================
+
+  app.get("/api/strategic-plans", async (_req, res) => {
+    const plans = await storage.getStrategicPlans();
+    res.json(plans);
+  });
+
+  app.get("/api/projects/:projectId/strategic-plan", async (req, res) => {
+    const plan = await storage.getStrategicPlanByProject(Number(req.params.projectId));
+    res.json(plan || null);
+  });
+
+  app.post("/api/projects/:projectId/strategic-plan", async (req, res) => {
+    const projectId = Number(req.params.projectId);
+    const existing = await storage.getStrategicPlanByProject(projectId);
+    if (existing) return res.json(existing);
+    const project = await storage.getProject(projectId);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    const plan = await storage.createStrategicPlan({
+      projectId,
+      clientId: project.clientId,
+      title: req.body.title || `Strategic Plan - ${project.name}`,
+      status: "draft",
+    });
+    res.status(201).json(plan);
+  });
+
+  app.patch("/api/strategic-plans/:id", async (req, res) => {
+    const plan = await storage.updateStrategicPlan(Number(req.params.id), req.body);
+    res.json(plan);
+  });
+
+  app.get("/api/strategic-plans/:planId/swot", async (req, res) => {
+    res.json(await storage.getSwotItems(Number(req.params.planId)));
+  });
+  app.post("/api/strategic-plans/:planId/swot", async (req, res) => {
+    const item = await storage.createSwotItem({ ...req.body, planId: Number(req.params.planId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/swot/:id", async (req, res) => {
+    res.json(await storage.updateSwotItem(Number(req.params.id), req.body));
+  });
+  app.delete("/api/swot/:id", async (req, res) => {
+    await storage.deleteSwotItem(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/strategic-plans/:planId/stakeholders", async (req, res) => {
+    res.json(await storage.getStakeholderInputs(Number(req.params.planId)));
+  });
+  app.post("/api/strategic-plans/:planId/stakeholders", async (req, res) => {
+    const item = await storage.createStakeholderInput({ ...req.body, planId: Number(req.params.planId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/stakeholders/:id", async (req, res) => {
+    res.json(await storage.updateStakeholderInput(Number(req.params.id), req.body));
+  });
+  app.delete("/api/stakeholders/:id", async (req, res) => {
+    await storage.deleteStakeholderInput(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/strategic-plans/:planId/mvv", async (req, res) => {
+    res.json(await storage.getMissionVisionValues(Number(req.params.planId)));
+  });
+  app.post("/api/strategic-plans/:planId/mvv", async (req, res) => {
+    const item = await storage.createMissionVisionValue({ ...req.body, planId: Number(req.params.planId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/mvv/:id", async (req, res) => {
+    res.json(await storage.updateMissionVisionValue(Number(req.params.id), req.body));
+  });
+  app.delete("/api/mvv/:id", async (req, res) => {
+    await storage.deleteMissionVisionValue(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/strategic-plans/:planId/goals", async (req, res) => {
+    res.json(await storage.getGoals(Number(req.params.planId)));
+  });
+  app.post("/api/strategic-plans/:planId/goals", async (req, res) => {
+    const item = await storage.createGoal({ ...req.body, planId: Number(req.params.planId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/goals/:id", async (req, res) => {
+    res.json(await storage.updateGoal(Number(req.params.id), req.body));
+  });
+  app.delete("/api/goals/:id", async (req, res) => {
+    await storage.deleteGoal(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/goals/:goalId/objectives", async (req, res) => {
+    res.json(await storage.getObjectives(Number(req.params.goalId)));
+  });
+  app.post("/api/goals/:goalId/objectives", async (req, res) => {
+    const item = await storage.createObjective({ ...req.body, goalId: Number(req.params.goalId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/objectives/:id", async (req, res) => {
+    res.json(await storage.updateObjective(Number(req.params.id), req.body));
+  });
+  app.delete("/api/objectives/:id", async (req, res) => {
+    await storage.deleteObjective(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/objectives/:objectiveId/implementation", async (req, res) => {
+    res.json(await storage.getImplementationItems(Number(req.params.objectiveId)));
+  });
+  app.post("/api/objectives/:objectiveId/implementation", async (req, res) => {
+    const item = await storage.createImplementationItem({ ...req.body, objectiveId: Number(req.params.objectiveId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/implementation/:id", async (req, res) => {
+    res.json(await storage.updateImplementationItem(Number(req.params.id), req.body));
+  });
+  app.delete("/api/implementation/:id", async (req, res) => {
+    await storage.deleteImplementationItem(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/strategic-plans/:planId/metrics", async (req, res) => {
+    res.json(await storage.getPerformanceMetrics(Number(req.params.planId)));
+  });
+  app.post("/api/strategic-plans/:planId/metrics", async (req, res) => {
+    const item = await storage.createPerformanceMetric({ ...req.body, planId: Number(req.params.planId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/metrics/:id", async (req, res) => {
+    res.json(await storage.updatePerformanceMetric(Number(req.params.id), req.body));
+  });
+  app.delete("/api/metrics/:id", async (req, res) => {
+    await storage.deletePerformanceMetric(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/strategic-plans/:planId/sections", async (req, res) => {
+    res.json(await storage.getPlanSections(Number(req.params.planId)));
+  });
+  app.post("/api/strategic-plans/:planId/sections", async (req, res) => {
+    const item = await storage.createPlanSection({ ...req.body, planId: Number(req.params.planId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/plan-sections/:id", async (req, res) => {
+    res.json(await storage.updatePlanSection(Number(req.params.id), req.body));
+  });
+  app.delete("/api/plan-sections/:id", async (req, res) => {
+    await storage.deletePlanSection(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // ==================== Standards of Cover Module Routes ====================
+
+  app.get("/api/soc-reports", async (_req, res) => {
+    const reports = await storage.getSocReports();
+    res.json(reports);
+  });
+
+  app.get("/api/projects/:projectId/soc-report", async (req, res) => {
+    const report = await storage.getSocReportByProject(Number(req.params.projectId));
+    res.json(report || null);
+  });
+
+  app.post("/api/projects/:projectId/soc-report", async (req, res) => {
+    const projectId = Number(req.params.projectId);
+    const existing = await storage.getSocReportByProject(projectId);
+    if (existing) return res.json(existing);
+    const project = await storage.getProject(projectId);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    const report = await storage.createSocReport({
+      projectId,
+      clientId: project.clientId,
+      title: req.body.title || `Standards of Cover - ${project.name}`,
+      status: "draft",
+    });
+    res.status(201).json(report);
+  });
+
+  app.patch("/api/soc-reports/:id", async (req, res) => {
+    res.json(await storage.updateSocReport(Number(req.params.id), req.body));
+  });
+
+  app.get("/api/soc-reports/:reportId/community-profiles", async (req, res) => {
+    res.json(await storage.getCommunityProfiles(Number(req.params.reportId)));
+  });
+  app.post("/api/soc-reports/:reportId/community-profiles", async (req, res) => {
+    const item = await storage.createCommunityProfile({ ...req.body, socReportId: Number(req.params.reportId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/community-profiles/:id", async (req, res) => {
+    res.json(await storage.updateCommunityProfile(Number(req.params.id), req.body));
+  });
+  app.delete("/api/community-profiles/:id", async (req, res) => {
+    await storage.deleteCommunityProfile(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/soc-reports/:reportId/risk-assessments", async (req, res) => {
+    res.json(await storage.getRiskAssessments(Number(req.params.reportId)));
+  });
+  app.post("/api/soc-reports/:reportId/risk-assessments", async (req, res) => {
+    const item = await storage.createRiskAssessment({ ...req.body, socReportId: Number(req.params.reportId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/risk-assessments/:id", async (req, res) => {
+    res.json(await storage.updateRiskAssessment(Number(req.params.id), req.body));
+  });
+  app.delete("/api/risk-assessments/:id", async (req, res) => {
+    await storage.deleteRiskAssessment(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/soc-reports/:reportId/call-volume", async (req, res) => {
+    res.json(await storage.getCallVolumeData(Number(req.params.reportId)));
+  });
+  app.post("/api/soc-reports/:reportId/call-volume", async (req, res) => {
+    const item = await storage.createCallVolumeData({ ...req.body, socReportId: Number(req.params.reportId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/call-volume/:id", async (req, res) => {
+    res.json(await storage.updateCallVolumeData(Number(req.params.id), req.body));
+  });
+  app.delete("/api/call-volume/:id", async (req, res) => {
+    await storage.deleteCallVolumeData(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/soc-reports/:reportId/deployment", async (req, res) => {
+    res.json(await storage.getDeploymentAnalysis(Number(req.params.reportId)));
+  });
+  app.post("/api/soc-reports/:reportId/deployment", async (req, res) => {
+    const item = await storage.createDeploymentAnalysis({ ...req.body, socReportId: Number(req.params.reportId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/deployment/:id", async (req, res) => {
+    res.json(await storage.updateDeploymentAnalysis(Number(req.params.id), req.body));
+  });
+  app.delete("/api/deployment/:id", async (req, res) => {
+    await storage.deleteDeploymentAnalysis(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/soc-reports/:reportId/staffing", async (req, res) => {
+    res.json(await storage.getStaffingScenarios(Number(req.params.reportId)));
+  });
+  app.post("/api/soc-reports/:reportId/staffing", async (req, res) => {
+    const item = await storage.createStaffingScenario({ ...req.body, socReportId: Number(req.params.reportId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/staffing/:id", async (req, res) => {
+    res.json(await storage.updateStaffingScenario(Number(req.params.id), req.body));
+  });
+  app.delete("/api/staffing/:id", async (req, res) => {
+    await storage.deleteStaffingScenario(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/soc-reports/:reportId/apparatus", async (req, res) => {
+    res.json(await storage.getApparatusInventory(Number(req.params.reportId)));
+  });
+  app.post("/api/soc-reports/:reportId/apparatus", async (req, res) => {
+    const item = await storage.createApparatusInventory({ ...req.body, socReportId: Number(req.params.reportId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/apparatus/:id", async (req, res) => {
+    res.json(await storage.updateApparatusInventory(Number(req.params.id), req.body));
+  });
+  app.delete("/api/apparatus/:id", async (req, res) => {
+    await storage.deleteApparatusInventory(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/soc-reports/:reportId/stations", async (req, res) => {
+    res.json(await storage.getStationAnalysis(Number(req.params.reportId)));
+  });
+  app.post("/api/soc-reports/:reportId/stations", async (req, res) => {
+    const item = await storage.createStationAnalysis({ ...req.body, socReportId: Number(req.params.reportId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/stations/:id", async (req, res) => {
+    res.json(await storage.updateStationAnalysis(Number(req.params.id), req.body));
+  });
+  app.delete("/api/stations/:id", async (req, res) => {
+    await storage.deleteStationAnalysis(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/soc-reports/:reportId/compliance", async (req, res) => {
+    res.json(await storage.getComplianceBenchmarks(Number(req.params.reportId)));
+  });
+  app.post("/api/soc-reports/:reportId/compliance", async (req, res) => {
+    const item = await storage.createComplianceBenchmark({ ...req.body, socReportId: Number(req.params.reportId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/compliance/:id", async (req, res) => {
+    res.json(await storage.updateComplianceBenchmark(Number(req.params.id), req.body));
+  });
+  app.delete("/api/compliance/:id", async (req, res) => {
+    await storage.deleteComplianceBenchmark(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/soc-reports/:reportId/sections", async (req, res) => {
+    res.json(await storage.getSocSections(Number(req.params.reportId)));
+  });
+  app.post("/api/soc-reports/:reportId/sections", async (req, res) => {
+    const item = await storage.createSocSection({ ...req.body, socReportId: Number(req.params.reportId) });
+    res.status(201).json(item);
+  });
+  app.patch("/api/soc-sections/:id", async (req, res) => {
+    res.json(await storage.updateSocSection(Number(req.params.id), req.body));
+  });
+  app.delete("/api/soc-sections/:id", async (req, res) => {
+    await storage.deleteSocSection(Number(req.params.id));
+    res.status(204).send();
+  });
+
   return httpServer;
 }

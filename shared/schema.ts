@@ -266,6 +266,202 @@ export type Payment = typeof payments.$inferSelect;
 export type InsertProgressSnapshot = z.infer<typeof insertProgressSnapshotSchema>;
 export type ProgressSnapshot = typeof progressSnapshots.$inferSelect;
 
+// ==================== Strategic Planning Module ====================
+
+export const strategicPlans = pgTable("strategic_plans", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  projectId: integer("project_id").notNull(),
+  clientId: integer("client_id").notNull(),
+  title: text("title"),
+  status: text("status").default("draft"),
+  version: integer("version").default(1),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const swotItems = pgTable("swot_items", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  planId: integer("plan_id").notNull(),
+  type: text("type").notNull(),
+  content: text("content").notNull(),
+  category: text("category"),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const stakeholderInputs = pgTable("stakeholder_inputs", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  planId: integer("plan_id").notNull(),
+  name: text("name").notNull(),
+  role: text("role"),
+  category: text("category"),
+  inputText: text("input_text"),
+  priority: text("priority").default("medium"),
+});
+
+export const missionVisionValues = pgTable("mission_vision_values", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  planId: integer("plan_id").notNull(),
+  type: text("type").notNull(),
+  content: text("content").notNull(),
+  version: integer("version").default(1),
+});
+
+export const goals = pgTable("goals", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  planId: integer("plan_id").notNull(),
+  parentGoalId: integer("parent_goal_id"),
+  title: text("title").notNull(),
+  description: text("description"),
+  timeframe: text("timeframe"),
+  responsibleParty: text("responsible_party"),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const objectives = pgTable("objectives", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  goalId: integer("goal_id").notNull(),
+  title: text("title").notNull(),
+  measures: text("measures"),
+  target: text("target"),
+  timeline: text("timeline"),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const implementationItems = pgTable("implementation_items", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  objectiveId: integer("objective_id").notNull(),
+  action: text("action").notNull(),
+  timeline: text("timeline"),
+  responsibleParty: text("responsible_party"),
+  costEstimate: decimal("cost_estimate", { precision: 12, scale: 2 }),
+  status: text("status").default("not_started"),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const performanceMetrics = pgTable("performance_metrics", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  planId: integer("plan_id").notNull(),
+  name: text("name").notNull(),
+  target: text("target"),
+  current: text("current"),
+  unit: text("unit"),
+  category: text("category"),
+});
+
+export const planSections = pgTable("plan_sections", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  planId: integer("plan_id").notNull(),
+  sectionType: text("section_type"),
+  title: text("title").notNull(),
+  content: text("content"),
+  sortOrder: integer("sort_order").default(0),
+});
+
+// ==================== Standards of Cover Module ====================
+
+export const socReports = pgTable("soc_reports", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  projectId: integer("project_id").notNull(),
+  clientId: integer("client_id").notNull(),
+  title: text("title"),
+  status: text("status").default("draft"),
+  version: integer("version").default(1),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const communityProfiles = pgTable("community_profiles", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  socReportId: integer("soc_report_id").notNull(),
+  category: text("category"),
+  label: text("label").notNull(),
+  value: text("value"),
+  year: integer("year"),
+  projectedGrowth: text("projected_growth"),
+  notes: text("notes"),
+});
+
+export const riskAssessments = pgTable("risk_assessments", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  socReportId: integer("soc_report_id").notNull(),
+  hazardType: text("hazard_type").notNull(),
+  probability: text("probability"),
+  impact: text("impact"),
+  riskLevel: text("risk_level"),
+  mitigation: text("mitigation"),
+  notes: text("notes"),
+});
+
+export const callVolumeData = pgTable("call_volume_data", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  socReportId: integer("soc_report_id").notNull(),
+  year: integer("year").notNull(),
+  callType: text("call_type"),
+  count: integer("count"),
+  trend: text("trend"),
+  notes: text("notes"),
+});
+
+export const deploymentAnalysis = pgTable("deployment_analysis", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  socReportId: integer("soc_report_id").notNull(),
+  zone: text("zone").notNull(),
+  benchmark: text("benchmark"),
+  actual: text("actual"),
+  compliancePercent: decimal("compliance_percent", { precision: 5, scale: 2 }),
+  notes: text("notes"),
+});
+
+export const staffingScenarios = pgTable("staffing_scenarios", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  socReportId: integer("soc_report_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  headcount: integer("headcount"),
+  annualCost: decimal("annual_cost", { precision: 12, scale: 2 }),
+  isBaseline: boolean("is_baseline").default(false),
+  notes: text("notes"),
+});
+
+export const apparatusInventory = pgTable("apparatus_inventory", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  socReportId: integer("soc_report_id").notNull(),
+  type: text("type").notNull(),
+  unitId: text("unit_id"),
+  year: integer("year"),
+  condition: text("condition"),
+  replacementCost: decimal("replacement_cost", { precision: 12, scale: 2 }),
+  replacementYear: integer("replacement_year"),
+  notes: text("notes"),
+});
+
+export const stationAnalysis = pgTable("station_analysis", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  socReportId: integer("soc_report_id").notNull(),
+  name: text("name").notNull(),
+  address: text("address"),
+  coverageArea: text("coverage_area"),
+  responseTimeAvg: text("response_time_avg"),
+  notes: text("notes"),
+});
+
+export const complianceBenchmarks = pgTable("compliance_benchmarks", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  socReportId: integer("soc_report_id").notNull(),
+  standard: text("standard").notNull(),
+  requirement: text("requirement"),
+  current: text("current"),
+  gap: text("gap"),
+  recommendation: text("recommendation"),
+});
+
+export const socSections = pgTable("soc_sections", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  socReportId: integer("soc_report_id").notNull(),
+  sectionType: text("section_type"),
+  title: text("title").notNull(),
+  content: text("content"),
+  sortOrder: integer("sort_order").default(0),
+});
+
 export const uploads = pgTable("uploads", {
   id: text("id").primaryKey(),
   filename: text("filename").notNull(),
@@ -273,3 +469,66 @@ export const uploads = pgTable("uploads", {
   data: text("data").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+// ==================== Module Insert Schemas & Types ====================
+
+export const insertStrategicPlanSchema = createInsertSchema(strategicPlans).omit({ id: true, createdAt: true });
+export const insertSwotItemSchema = createInsertSchema(swotItems).omit({ id: true });
+export const insertStakeholderInputSchema = createInsertSchema(stakeholderInputs).omit({ id: true });
+export const insertMissionVisionValueSchema = createInsertSchema(missionVisionValues).omit({ id: true });
+export const insertGoalSchema = createInsertSchema(goals).omit({ id: true });
+export const insertObjectiveSchema = createInsertSchema(objectives).omit({ id: true });
+export const insertImplementationItemSchema = createInsertSchema(implementationItems).omit({ id: true });
+export const insertPerformanceMetricSchema = createInsertSchema(performanceMetrics).omit({ id: true });
+export const insertPlanSectionSchema = createInsertSchema(planSections).omit({ id: true });
+
+export type InsertStrategicPlan = z.infer<typeof insertStrategicPlanSchema>;
+export type StrategicPlan = typeof strategicPlans.$inferSelect;
+export type InsertSwotItem = z.infer<typeof insertSwotItemSchema>;
+export type SwotItem = typeof swotItems.$inferSelect;
+export type InsertStakeholderInput = z.infer<typeof insertStakeholderInputSchema>;
+export type StakeholderInput = typeof stakeholderInputs.$inferSelect;
+export type InsertMissionVisionValue = z.infer<typeof insertMissionVisionValueSchema>;
+export type MissionVisionValue = typeof missionVisionValues.$inferSelect;
+export type InsertGoal = z.infer<typeof insertGoalSchema>;
+export type Goal = typeof goals.$inferSelect;
+export type InsertObjective = z.infer<typeof insertObjectiveSchema>;
+export type Objective = typeof objectives.$inferSelect;
+export type InsertImplementationItem = z.infer<typeof insertImplementationItemSchema>;
+export type ImplementationItem = typeof implementationItems.$inferSelect;
+export type InsertPerformanceMetric = z.infer<typeof insertPerformanceMetricSchema>;
+export type PerformanceMetric = typeof performanceMetrics.$inferSelect;
+export type InsertPlanSection = z.infer<typeof insertPlanSectionSchema>;
+export type PlanSection = typeof planSections.$inferSelect;
+
+export const insertSocReportSchema = createInsertSchema(socReports).omit({ id: true, createdAt: true });
+export const insertCommunityProfileSchema = createInsertSchema(communityProfiles).omit({ id: true });
+export const insertRiskAssessmentSchema = createInsertSchema(riskAssessments).omit({ id: true });
+export const insertCallVolumeDataSchema = createInsertSchema(callVolumeData).omit({ id: true });
+export const insertDeploymentAnalysisSchema = createInsertSchema(deploymentAnalysis).omit({ id: true });
+export const insertStaffingScenarioSchema = createInsertSchema(staffingScenarios).omit({ id: true });
+export const insertApparatusInventorySchema = createInsertSchema(apparatusInventory).omit({ id: true });
+export const insertStationAnalysisSchema = createInsertSchema(stationAnalysis).omit({ id: true });
+export const insertComplianceBenchmarkSchema = createInsertSchema(complianceBenchmarks).omit({ id: true });
+export const insertSocSectionSchema = createInsertSchema(socSections).omit({ id: true });
+
+export type InsertSocReport = z.infer<typeof insertSocReportSchema>;
+export type SocReport = typeof socReports.$inferSelect;
+export type InsertCommunityProfile = z.infer<typeof insertCommunityProfileSchema>;
+export type CommunityProfile = typeof communityProfiles.$inferSelect;
+export type InsertRiskAssessment = z.infer<typeof insertRiskAssessmentSchema>;
+export type RiskAssessment = typeof riskAssessments.$inferSelect;
+export type InsertCallVolumeData = z.infer<typeof insertCallVolumeDataSchema>;
+export type CallVolumeData = typeof callVolumeData.$inferSelect;
+export type InsertDeploymentAnalysis = z.infer<typeof insertDeploymentAnalysisSchema>;
+export type DeploymentAnalysis = typeof deploymentAnalysis.$inferSelect;
+export type InsertStaffingScenario = z.infer<typeof insertStaffingScenarioSchema>;
+export type StaffingScenario = typeof staffingScenarios.$inferSelect;
+export type InsertApparatusInventory = z.infer<typeof insertApparatusInventorySchema>;
+export type ApparatusInventory = typeof apparatusInventory.$inferSelect;
+export type InsertStationAnalysis = z.infer<typeof insertStationAnalysisSchema>;
+export type StationAnalysis = typeof stationAnalysis.$inferSelect;
+export type InsertComplianceBenchmark = z.infer<typeof insertComplianceBenchmarkSchema>;
+export type ComplianceBenchmark = typeof complianceBenchmarks.$inferSelect;
+export type InsertSocSection = z.infer<typeof insertSocSectionSchema>;
+export type SocSection = typeof socSections.$inferSelect;
