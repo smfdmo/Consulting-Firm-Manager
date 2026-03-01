@@ -6,7 +6,7 @@ import { randomUUID } from "crypto";
 import { storage } from "./storage";
 import { storageProvider } from "./storage-provider";
 import { db } from "./db";
-import { uploads, intakePackages as intakePackagesTable } from "@shared/schema";
+import { uploads, intakePackages as intakePackagesTable, users as usersTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import {
   insertProjectSchema, insertProjectAssignmentSchema, insertAssociateInvoiceSchema, insertProjectUpdateSchema,
@@ -1127,19 +1127,27 @@ export async function registerRoutes(
     const item = await storage.getIntakeItem(Number(req.params.id));
     if (!item) return res.status(404).json({ message: "Item not found" });
     const oldStatus = item.status;
+    const userId = (req as any).session?.userId ?? 1;
     const updated = await storage.updateIntakeItem(item.id, { status: "Revision Requested" });
     await storage.createIntakeStatusHistory({
       intakeItemId: item.id,
       oldStatus: oldStatus!,
       newStatus: "Revision Requested",
-      changedByUserId: (req as any).session?.userId ?? 1,
+      changedByUserId: userId,
     });
+    if (req.body.comment) {
+      await storage.createIntakeComment({
+        intakeItemId: item.id,
+        authorUserId: userId,
+        body: `[Revision Request] ${req.body.comment}`,
+      });
+    }
     if (item.assignedClientUserId) {
       await storage.createNotification({
         userId: item.assignedClientUserId,
         type: "revision_requested",
         title: "Revision Requested",
-        body: `A revision has been requested for "${item.title}"`,
+        body: `A revision has been requested for "${item.title}"${req.body.comment ? `: ${req.body.comment}` : ""}`,
         link: `/projects/${item.packageId}/data-collection`,
         isRead: false,
       });
@@ -1285,9 +1293,8 @@ export async function registerRoutes(
     }
 
     const defaultPackages = [
-      { name: "General Information", sortOrder: 0, isDefault: true },
-      { name: "Financial Documents", sortOrder: 1, isDefault: true },
-      { name: "Operational Data", sortOrder: 2, isDefault: true },
+      { name: "Organizational & Administrative", sortOrder: 0, isDefault: true },
+      { name: "Operational & Financial", sortOrder: 1, isDefault: true },
     ];
 
     const created = [];
@@ -1297,20 +1304,29 @@ export async function registerRoutes(
     }
 
     const defaultItems: Record<string, Array<{ title: string; description: string; required: boolean }>> = {
-      "General Information": [
+      "Organizational & Administrative": [
         { title: "Organization Chart", description: "Current organizational structure diagram", required: true },
-        { title: "Contact Directory", description: "Key personnel contact information", required: true },
-        { title: "Mission Statement", description: "Current mission and vision statements", required: false },
+        { title: "Contact Directory", description: "Key personnel and department contact information", required: true },
+        { title: "Mission & Vision Statements", description: "Current mission, vision, and values statements", required: true },
+        { title: "Strategic Plan (if existing)", description: "Most recent strategic plan or planning documents", required: false },
+        { title: "Governing Board/Council Documents", description: "Board composition, meeting minutes, bylaws", required: false },
+        { title: "Interlocal/Mutual Aid Agreements", description: "Current mutual aid and interlocal agreements", required: true },
+        { title: "Policies & SOPs", description: "Current standard operating procedures and policy manuals", required: true },
+        { title: "Accreditation/Certification Records", description: "ISO, CFAI, or other accreditation documentation", required: false },
       ],
-      "Financial Documents": [
-        { title: "Annual Budget", description: "Current fiscal year budget document", required: true },
-        { title: "Audit Reports", description: "Most recent financial audit reports", required: true },
-        { title: "Revenue Projections", description: "Revenue forecasts for current and next fiscal year", required: false },
-      ],
-      "Operational Data": [
-        { title: "Performance Metrics", description: "Key performance indicators and benchmarks", required: true },
-        { title: "Service Delivery Reports", description: "Recent service delivery statistics", required: true },
-        { title: "Staffing Analysis", description: "Current staffing levels and deployment data", required: false },
+      "Operational & Financial": [
+        { title: "Annual Budget", description: "Current and prior fiscal year budget documents", required: true },
+        { title: "Audit Reports", description: "Most recent financial audit reports (last 3 years)", required: true },
+        { title: "Revenue & Expenditure Reports", description: "Detailed revenue sources and expenditure breakdown", required: true },
+        { title: "Staffing & Personnel Data", description: "Current staffing levels, positions, certifications, and deployment data", required: true },
+        { title: "Call Volume / Incident Data", description: "Incident reports, call volume statistics (last 3 years)", required: true },
+        { title: "Response Time Data", description: "Response time statistics by district/station/unit", required: true },
+        { title: "Apparatus & Equipment Inventory", description: "Fleet inventory with age, condition, and replacement schedule", required: true },
+        { title: "Facility/Station Assessments", description: "Station condition reports, square footage, capacity data", required: false },
+        { title: "Training Records & Certifications", description: "Training hours, certification status, compliance records", required: false },
+        { title: "Performance Metrics / KPIs", description: "Key performance indicators and benchmark data", required: true },
+        { title: "Community Demographics", description: "Population data, growth projections, geographic/risk profiles", required: true },
+        { title: "Insurance/Risk Documents", description: "Insurance certificates, LOSAP, workers comp data", required: false },
       ],
     };
 
@@ -1350,6 +1366,58 @@ export async function registerRoutes(
       }
     }
     res.json({ updated: updated.length });
+  });
+
+  app.get("/api/projects/:projectId/readiness", async (req, res) => {
+    const projectId = Number(req.params.projectId);
+    const packages = await storage.getIntakePackages(projectId);
+    let totalItems = 0;
+    let requiredItems = 0;
+    let submittedCount = 0;
+    let approvedCount = 0;
+    let requiredSubmitted = 0;
+    let requiredApproved = 0;
+    let overdueCount = 0;
+    const today = new Date().toISOString().split("T")[0];
+
+    for (const pkg of packages) {
+      const items = await storage.getIntakeItems(pkg.id);
+      for (const item of items) {
+        totalItems++;
+        const isRequired = item.required;
+        if (isRequired) requiredItems++;
+        if (item.status === "Submitted" || item.status === "Under Review" || item.status === "Approved") {
+          submittedCount++;
+          if (isRequired) requiredSubmitted++;
+        }
+        if (item.status === "Approved") {
+          approvedCount++;
+          if (isRequired) requiredApproved++;
+        }
+        if (item.dueDate && item.dueDate < today && item.status !== "Approved") {
+          overdueCount++;
+        }
+      }
+    }
+
+    res.json({
+      totalItems,
+      requiredItems,
+      submittedCount,
+      approvedCount,
+      requiredSubmitted,
+      requiredApproved,
+      overdueCount,
+      submittedPct: totalItems > 0 ? Math.round((submittedCount / totalItems) * 100) : 0,
+      approvedPct: totalItems > 0 ? Math.round((approvedCount / totalItems) * 100) : 0,
+      requiredSubmittedPct: requiredItems > 0 ? Math.round((requiredSubmitted / requiredItems) * 100) : 0,
+      requiredApprovedPct: requiredItems > 0 ? Math.round((requiredApproved / requiredItems) * 100) : 0,
+    });
+  });
+
+  app.get("/api/users", async (_req, res) => {
+    const allUsers = await db.select().from(usersTable);
+    res.json(allUsers.map((u: any) => ({ id: u.id, username: u.username, role: u.role, associateId: u.associateId })));
   });
 
   return httpServer;

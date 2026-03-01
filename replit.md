@@ -59,9 +59,16 @@ Client logos are imported from `attached_assets/` via Vite's `@assets` alias and
 ### Client Data Collection Module
 - Tables: `intake_packages`, `intake_items`, `intake_submissions`, `submission_files`, `intake_comments`, `intake_status_history`, `notifications`
 - Packages group data request items per project; items flow through statuses: Not Sent → Sent → Submitted → Under Review → Revision Requested/Approved
+- Default packages: "Organizational & Administrative" (8 items) + "Operational & Financial" (12 items)
 - File uploads via DiskStorageProvider (`server/storage-provider.ts`) saving to `uploads/{projectId}/{itemId}/{timestamp}_{filename}`
 - API: `/api/projects/:projectId/intake-packages`, CRUD for packages/items, submit with file upload, review actions, comments, notifications
-- Frontend: `/projects/:projectId/data-collection` (package-based tabbed editor with item rows)
+- API: `/api/projects/:projectId/readiness` — returns readiness metrics (submitted/approved counts and percentages, overdue count)
+- API: `/api/users` — returns all users (id, username, role, associateId) for owner assignment dropdowns
+- Frontend: `/projects/:projectId/data-collection` (package-based view with item rows)
+  - Project Readiness card at top with progress bars (All Submitted, All Approved, Required Submitted, Required Approved) and overdue count
+  - Item Edit dialog: due date, internal owner (staff), client owner selectors
+  - Revision Request dialog: requires a comment, auto-creates [Revision Request] comment
+  - Submission History: shows version numbers (v1, v2, etc.) for each submission
 - Client Portal: Data collection section showing items in "Sent" or later statuses with upload capability
 - Notifications: Bell icon in admin header, auto-created on submission/revision, mark-as-read
 

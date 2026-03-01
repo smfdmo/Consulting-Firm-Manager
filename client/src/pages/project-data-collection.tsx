@@ -5,19 +5,21 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatDate } from "@/lib/formatters";
 import {
   ArrowLeft, Plus, FolderOpen, Send, FileText, Upload, Download,
   CheckCircle2, Clock, Eye, RotateCcw, MessageSquare, Trash2, Loader2,
-  ChevronDown, ChevronUp, Paperclip, AlertCircle,
+  ChevronDown, ChevronUp, Paperclip, AlertCircle, User, Users, Calendar,
+  BarChart3, AlertTriangle, Edit,
 } from "lucide-react";
 import { Link, useRoute } from "wouter";
-import type { IntakePackage, IntakeItem, IntakeSubmission, SubmissionFile, IntakeComment, Project } from "@shared/schema";
+import type { IntakePackage, IntakeItem, IntakeSubmission, SubmissionFile, IntakeComment, Project, Associate } from "@shared/schema";
 
 const STATUS_CONFIG: Record<string, { color: string; icon: typeof Clock }> = {
   "Not Sent": { color: "bg-zinc-500/10 text-zinc-600 dark:text-zinc-400", icon: Clock },
@@ -38,23 +40,116 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+type UserInfo = { id: number; username: string; role: string; associateId: number | null };
+
+interface ReadinessData {
+  totalItems: number;
+  requiredItems: number;
+  submittedCount: number;
+  approvedCount: number;
+  requiredSubmitted: number;
+  requiredApproved: number;
+  overdueCount: number;
+  submittedPct: number;
+  approvedPct: number;
+  requiredSubmittedPct: number;
+  requiredApprovedPct: number;
+}
+
+function ReadinessSummary({ projectId }: { projectId: number }) {
+  const { data, isLoading, isError } = useQuery<ReadinessData>({
+    queryKey: ["/api/projects", projectId, "readiness"],
+    queryFn: async () => {
+      const res = await fetch(`/api/projects/${projectId}/readiness`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch readiness");
+      return res.json();
+    },
+  });
+
+  if (isLoading) return <Skeleton className="h-32" />;
+  if (isError || !data) return null;
+  if (data.totalItems === 0) return null;
+
+  return (
+    <Card data-testid="card-readiness">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base flex items-center gap-2">
+          <BarChart3 className="w-4 h-4" />Project Readiness
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs text-muted-foreground">All Submitted</span>
+              <span className="text-xs font-medium">{data.submittedPct}%</span>
+            </div>
+            <Progress value={data.submittedPct} className="h-2" />
+            <span className="text-xs text-muted-foreground">{data.submittedCount}/{data.totalItems}</span>
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs text-muted-foreground">All Approved</span>
+              <span className="text-xs font-medium">{data.approvedPct}%</span>
+            </div>
+            <Progress value={data.approvedPct} className="h-2" />
+            <span className="text-xs text-muted-foreground">{data.approvedCount}/{data.totalItems}</span>
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs text-muted-foreground">Required Submitted</span>
+              <span className="text-xs font-medium">{data.requiredSubmittedPct}%</span>
+            </div>
+            <Progress value={data.requiredSubmittedPct} className="h-2" />
+            <span className="text-xs text-muted-foreground">{data.requiredSubmitted}/{data.requiredItems}</span>
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs text-muted-foreground">Required Approved</span>
+              <span className="text-xs font-medium">{data.requiredApprovedPct}%</span>
+            </div>
+            <Progress value={data.requiredApprovedPct} className="h-2" />
+            <span className="text-xs text-muted-foreground">{data.requiredApproved}/{data.requiredItems}</span>
+          </div>
+        </div>
+        {data.overdueCount > 0 && (
+          <div className="mt-3 flex items-center gap-2 text-sm text-red-600 dark:text-red-400" data-testid="text-overdue-count">
+            <AlertTriangle className="w-4 h-4" />
+            {data.overdueCount} overdue item{data.overdueCount > 1 ? "s" : ""}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function ItemRow({
   item,
   projectId,
   onRefresh,
+  associates,
+  users,
 }: {
   item: IntakeItem;
   projectId: number;
   onRefresh: () => void;
+  associates: Associate[];
+  users: UserInfo[];
 }) {
   const { toast } = useToast();
   const [expanded, setExpanded] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [commentOpen, setCommentOpen] = useState(false);
+  const [revisionOpen, setRevisionOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [uploadNotes, setUploadNotes] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [commentText, setCommentText] = useState("");
+  const [revisionComment, setRevisionComment] = useState("");
+  const [editDueDate, setEditDueDate] = useState(item.dueDate || "");
+  const [editInternalUser, setEditInternalUser] = useState(String(item.assignedInternalUserId || ""));
+  const [editClientUser, setEditClientUser] = useState(String(item.assignedClientUserId || ""));
 
   const { data: submissions = [], isLoading: subsLoading } = useQuery<IntakeSubmission[]>({
     queryKey: ["/api/intake-items", item.id, "submissions"],
@@ -85,8 +180,14 @@ function ItemRow({
   });
 
   const revisionMut = useMutation({
-    mutationFn: () => apiRequest("POST", `/api/intake-items/${item.id}/request-revision`),
-    onSuccess: () => { toast({ title: "Revision requested" }); onRefresh(); },
+    mutationFn: () => apiRequest("POST", `/api/intake-items/${item.id}/request-revision`, { comment: revisionComment }),
+    onSuccess: () => {
+      toast({ title: "Revision requested" });
+      setRevisionOpen(false);
+      setRevisionComment("");
+      onRefresh();
+      queryClient.invalidateQueries({ queryKey: ["/api/intake-items", item.id, "comments"] });
+    },
   });
 
   const approveMut = useMutation({
@@ -132,8 +233,27 @@ function ItemRow({
     },
   });
 
+  const editMut = useMutation({
+    mutationFn: async () => {
+      await apiRequest("PATCH", `/api/intake-items/${item.id}`, {
+        dueDate: editDueDate || null,
+        assignedInternalUserId: editInternalUser && editInternalUser !== "none" ? Number(editInternalUser) : null,
+        assignedClientUserId: editClientUser && editClientUser !== "none" ? Number(editClientUser) : null,
+      });
+    },
+    onSuccess: () => {
+      toast({ title: "Item updated" });
+      setEditOpen(false);
+      onRefresh();
+    },
+  });
+
+  const internalUser = users.find(u => u.id === item.assignedInternalUserId);
+  const clientUser = users.find(u => u.id === item.assignedClientUserId);
+  const isOverdue = item.dueDate && new Date(item.dueDate + "T23:59:59") < new Date() && item.status !== "Approved";
+
   return (
-    <div className="border rounded-lg" data-testid={`intake-item-${item.id}`}>
+    <div className={`border rounded-lg ${isOverdue ? "border-red-300 dark:border-red-800" : ""}`} data-testid={`intake-item-${item.id}`}>
       <div
         className="flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/50 transition-colors"
         onClick={() => setExpanded(!expanded)}
@@ -144,13 +264,28 @@ function ItemRow({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-sm" data-testid={`text-item-title-${item.id}`}>{item.title}</span>
             {item.required && <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-300">Required</Badge>}
+            {isOverdue && <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-400"><AlertTriangle className="w-3 h-3 mr-0.5" />Overdue</Badge>}
           </div>
           {item.description && <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.description}</p>}
+          <div className="flex items-center gap-3 mt-1 flex-wrap">
+            {internalUser && (
+              <span className="text-xs text-muted-foreground flex items-center gap-1" data-testid={`text-internal-owner-${item.id}`}>
+                <User className="w-3 h-3" />Staff: {internalUser.username}
+              </span>
+            )}
+            {clientUser && (
+              <span className="text-xs text-muted-foreground flex items-center gap-1" data-testid={`text-client-owner-${item.id}`}>
+                <Users className="w-3 h-3" />Client: {clientUser.username}
+              </span>
+            )}
+            {item.dueDate && (
+              <span className={`text-xs flex items-center gap-1 ${isOverdue ? "text-red-600 dark:text-red-400 font-medium" : "text-muted-foreground"}`}>
+                <Calendar className="w-3 h-3" />{formatDate(item.dueDate)}
+              </span>
+            )}
+          </div>
         </div>
         <StatusBadge status={item.status || "Not Sent"} />
-        {item.dueDate && (
-          <span className="text-xs text-muted-foreground whitespace-nowrap">{formatDate(item.dueDate)}</span>
-        )}
       </div>
 
       {expanded && (
@@ -224,11 +359,103 @@ function ItemRow({
                 <Button size="sm" variant="default" onClick={() => approveMut.mutate()} disabled={approveMut.isPending} data-testid={`button-approve-${item.id}`}>
                   <CheckCircle2 className="w-3.5 h-3.5 mr-1" />Approve
                 </Button>
-                <Button size="sm" variant="destructive" onClick={() => revisionMut.mutate()} disabled={revisionMut.isPending} data-testid={`button-revision-${item.id}`}>
-                  <RotateCcw className="w-3.5 h-3.5 mr-1" />Request Revision
-                </Button>
+                <Dialog open={revisionOpen} onOpenChange={setRevisionOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" variant="destructive" data-testid={`button-revision-${item.id}`}>
+                      <RotateCcw className="w-3.5 h-3.5 mr-1" />Request Revision
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader><DialogTitle>Request Revision: {item.title}</DialogTitle></DialogHeader>
+                    <Textarea
+                      placeholder="Describe what needs to be revised..."
+                      value={revisionComment}
+                      onChange={e => setRevisionComment(e.target.value)}
+                      rows={4}
+                      data-testid={`input-revision-comment-${item.id}`}
+                    />
+                    <DialogFooter>
+                      <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                      <Button
+                        variant="destructive"
+                        onClick={() => revisionMut.mutate()}
+                        disabled={!revisionComment.trim() || revisionMut.isPending}
+                        data-testid={`button-submit-revision-${item.id}`}
+                      >
+                        {revisionMut.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <RotateCcw className="w-3.5 h-3.5 mr-1" />}
+                        Request Revision
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </>
             )}
+            <Dialog open={editOpen} onOpenChange={(open) => {
+              setEditOpen(open);
+              if (open) {
+                setEditDueDate(item.dueDate || "");
+                setEditInternalUser(String(item.assignedInternalUserId || ""));
+                setEditClientUser(String(item.assignedClientUserId || ""));
+              }
+            }}>
+              <DialogTrigger asChild>
+                <Button size="sm" variant="ghost" data-testid={`button-edit-item-${item.id}`}>
+                  <Edit className="w-3.5 h-3.5 mr-1" />Edit
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader><DialogTitle>Edit: {item.title}</DialogTitle></DialogHeader>
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-sm font-medium mb-1 block">Due Date</label>
+                    <Input
+                      type="date"
+                      value={editDueDate}
+                      onChange={e => setEditDueDate(e.target.value)}
+                      data-testid={`input-edit-due-${item.id}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1 block">Internal Owner (Staff)</label>
+                    <Select value={editInternalUser} onValueChange={setEditInternalUser}>
+                      <SelectTrigger data-testid={`select-internal-owner-${item.id}`}>
+                        <SelectValue placeholder="Select staff member..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {users.filter(u => u.role === "admin").map(u => (
+                          <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1 block">Client Owner</label>
+                    <Select value={editClientUser} onValueChange={setEditClientUser}>
+                      <SelectTrigger data-testid={`select-client-owner-${item.id}`}>
+                        <SelectValue placeholder="Select client contact..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {users.map(u => (
+                          <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                  <Button
+                    onClick={() => editMut.mutate()}
+                    disabled={editMut.isPending}
+                    data-testid={`button-save-edit-${item.id}`}
+                  >
+                    {editMut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save Changes"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
             <Button
               size="sm"
               variant="ghost"
@@ -253,9 +480,11 @@ function ItemRow({
             <Skeleton className="h-8 w-full" />
           ) : submissions.length > 0 ? (
             <div className="space-y-2">
-              <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Submissions</h4>
-              {submissions.map(sub => (
-                <SubmissionRow key={sub.id} submission={sub} />
+              <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                Submission History ({submissions.length} version{submissions.length > 1 ? "s" : ""})
+              </h4>
+              {submissions.map((sub, idx) => (
+                <SubmissionRow key={sub.id} submission={sub} version={submissions.length - idx} />
               ))}
             </div>
           ) : null}
@@ -280,8 +509,8 @@ function ItemRow({
                 >Send</Button>
               </div>
               {comments.map(c => (
-                <div key={c.id} className="text-sm p-2 bg-background rounded border" data-testid={`comment-${c.id}`}>
-                  <p>{c.body}</p>
+                <div key={c.id} className={`text-sm p-2 rounded border ${c.body.startsWith("[Revision Request]") ? "bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-900" : "bg-background"}`} data-testid={`comment-${c.id}`}>
+                  <p className={c.body.startsWith("[Revision Request]") ? "text-red-700 dark:text-red-400" : ""}>{c.body}</p>
                   <span className="text-xs text-muted-foreground">
                     {new Date(c.createdAt!).toLocaleString()}
                   </span>
@@ -295,7 +524,7 @@ function ItemRow({
   );
 }
 
-function SubmissionRow({ submission }: { submission: IntakeSubmission }) {
+function SubmissionRow({ submission, version }: { submission: IntakeSubmission; version: number }) {
   const { data: files = [] } = useQuery<SubmissionFile[]>({
     queryKey: ["/api/submissions", submission.id, "files"],
     queryFn: async () => {
@@ -307,9 +536,12 @@ function SubmissionRow({ submission }: { submission: IntakeSubmission }) {
   return (
     <div className="p-2 bg-background rounded border text-sm" data-testid={`submission-${submission.id}`}>
       <div className="flex items-center justify-between">
-        <span className="text-xs text-muted-foreground">
-          Submitted {new Date(submission.submittedAt!).toLocaleString()}
-        </span>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="text-xs">v{version}</Badge>
+          <span className="text-xs text-muted-foreground">
+            {new Date(submission.submittedAt!).toLocaleString()}
+          </span>
+        </div>
         <Badge variant="secondary" className="text-xs">{submission.status}</Badge>
       </div>
       {submission.notes && <p className="mt-1 text-xs text-muted-foreground">{submission.notes}</p>}
@@ -335,10 +567,14 @@ function PackageSection({
   pkg,
   projectId,
   onRefreshAll,
+  associates,
+  users,
 }: {
   pkg: IntakePackage;
   projectId: number;
   onRefreshAll: () => void;
+  associates: Associate[];
+  users: UserInfo[];
 }) {
   const { toast } = useToast();
   const [addItemOpen, setAddItemOpen] = useState(false);
@@ -396,10 +632,12 @@ function PackageSection({
   const notSentCount = items.filter(i => i.status === "Not Sent").length;
   const approvedCount = items.filter(i => i.status === "Approved").length;
   const totalCount = items.length;
+  const overdueCount = items.filter(i => i.dueDate && new Date(i.dueDate + "T23:59:59") < new Date() && i.status !== "Approved").length;
 
   const handleRefresh = () => {
     refetch();
     onRefreshAll();
+    queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "readiness"] });
   };
 
   return (
@@ -412,6 +650,11 @@ function PackageSection({
             <span className="text-xs font-normal text-muted-foreground">
               ({approvedCount}/{totalCount} approved)
             </span>
+            {overdueCount > 0 && (
+              <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-300">
+                <AlertTriangle className="w-3 h-3 mr-0.5" />{overdueCount} overdue
+              </Badge>
+            )}
           </CardTitle>
           <div className="flex items-center gap-2">
             {notSentCount > 0 && (
@@ -501,7 +744,7 @@ function PackageSection({
         ) : (
           <div className="space-y-2">
             {items.map(item => (
-              <ItemRow key={item.id} item={item} projectId={projectId} onRefresh={handleRefresh} />
+              <ItemRow key={item.id} item={item} projectId={projectId} onRefresh={handleRefresh} associates={associates} users={users} />
             ))}
           </div>
         )}
@@ -533,11 +776,24 @@ export default function ProjectDataCollection() {
     },
   });
 
+  const { data: associates = [] } = useQuery<Associate[]>({
+    queryKey: ["/api/associates"],
+  });
+
+  const { data: users = [] } = useQuery<UserInfo[]>({
+    queryKey: ["/api/users"],
+    queryFn: async () => {
+      const res = await fetch("/api/users", { credentials: "include" });
+      return res.json();
+    },
+  });
+
   const initMut = useMutation({
     mutationFn: () => apiRequest("POST", `/api/projects/${projectId}/initialize-data-collection`),
     onSuccess: () => {
       toast({ title: "Data collection initialized with default packages" });
       refetchPackages();
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "readiness"] });
     },
   });
 
@@ -621,6 +877,8 @@ export default function ProjectDataCollection() {
         </div>
       </div>
 
+      {packages.length > 0 && <ReadinessSummary projectId={projectId} />}
+
       {packages.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
@@ -638,7 +896,12 @@ export default function ProjectDataCollection() {
               key={pkg.id}
               pkg={pkg}
               projectId={projectId}
-              onRefreshAll={refetchPackages}
+              onRefreshAll={() => {
+                refetchPackages();
+                queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "readiness"] });
+              }}
+              associates={associates}
+              users={users}
             />
           ))}
         </div>
