@@ -1399,6 +1399,52 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
+  app.get("/api/intake-items/:itemId/contact-entries", async (req, res) => {
+    const entries = await storage.getContactEntries(Number(req.params.itemId));
+    res.json(entries);
+  });
+
+  app.post("/api/intake-items/:itemId/contact-entries", async (req, res) => {
+    const entry = await storage.createContactEntry({
+      intakeItemId: Number(req.params.itemId),
+      ...req.body,
+    });
+    res.status(201).json(entry);
+  });
+
+  app.patch("/api/contact-entries/:id", async (req, res) => {
+    const entry = await storage.updateContactEntry(Number(req.params.id), req.body);
+    res.json(entry);
+  });
+
+  app.delete("/api/contact-entries/:id", async (req, res) => {
+    await storage.deleteContactEntry(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.get("/api/portal/contact-entries/:itemId", async (req, res) => {
+    const entries = await storage.getContactEntries(Number(req.params.itemId));
+    res.json(entries);
+  });
+
+  app.post("/api/portal/contact-entries/:itemId", async (req, res) => {
+    const entry = await storage.createContactEntry({
+      intakeItemId: Number(req.params.itemId),
+      ...req.body,
+    });
+    res.status(201).json(entry);
+  });
+
+  app.patch("/api/portal/contact-entries/:id", async (req, res) => {
+    const entry = await storage.updateContactEntry(Number(req.params.id), req.body);
+    res.json(entry);
+  });
+
+  app.delete("/api/portal/contact-entries/:id", async (req, res) => {
+    await storage.deleteContactEntry(Number(req.params.id));
+    res.status(204).send();
+  });
+
   app.post("/api/projects/:projectId/initialize-data-collection", async (req, res) => {
     const projectId = Number(req.params.projectId);
     const existing = await storage.getIntakePackages(projectId);
@@ -1417,10 +1463,10 @@ export async function registerRoutes(
       created.push(p);
     }
 
-    const defaultItems: Record<string, Array<{ title: string; description: string; required: boolean }>> = {
+    const defaultItems: Record<string, Array<{ title: string; description: string; required: boolean; itemType?: string; templateUrl?: string }>> = {
       "Start Here": [
         { title: "Organization Chart", description: "Current organizational structure diagram", required: true },
-        { title: "Contact Directory", description: "Key personnel and department contact information", required: true },
+        { title: "Contact Directory", description: "Key personnel and department contact information — download the fillable template or enter contacts online", required: true, itemType: "both", templateUrl: "/Contact_Information_Template.docx" },
         { title: "Mission & Vision Statements", description: "Current mission, vision, and values statements", required: true },
         { title: "Strategic Plan (if existing)", description: "Most recent strategic plan or planning documents", required: false },
         { title: "Governing Board/Council Documents", description: "Board composition, meeting minutes, bylaws", required: false },
@@ -1455,6 +1501,8 @@ export async function registerRoutes(
           required: item.required,
           sortOrder: sortOrder++,
           status: "Sent",
+          itemType: item.itemType || "file_upload",
+          templateUrl: item.templateUrl || null,
         });
         await storage.createIntakeStatusHistory({
           intakeItemId: createdItem.id,

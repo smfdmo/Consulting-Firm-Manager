@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
-import { FolderKanban, FileText, CreditCard, Users, DollarSign, AlertCircle, Eye, ArrowLeft, Upload, FolderOpen, Paperclip, Loader2, CheckCircle2, Send, RotateCcw, Clock } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FolderKanban, FileText, CreditCard, Users, DollarSign, AlertCircle, Eye, ArrowLeft, Upload, FolderOpen, Paperclip, Loader2, CheckCircle2, Send, RotateCcw, Clock, Download, UserPlus, Plus, Trash2, Edit2, X, Check } from "lucide-react";
 import spsLogo from "@assets/fulllogo_transparent_nobuffer_copy_1772211201266.png";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/formatters";
 import { useRoute } from "wouter";
@@ -140,16 +142,257 @@ function PortalDataCollection({ clientId, isPreview, token }: { clientId: number
   );
 }
 
+function ContactEntryTable({ itemId, canEdit }: { itemId: number; canEdit: boolean }) {
+  const { toast } = useToast();
+  const [addingEntry, setAddingEntry] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null);
+  const [form, setForm] = useState({ name: "", agency: "", titleRank: "", email: "", officePhone: "", cellPhone: "", needsDropbox: false, contactType: "client" });
+
+  const { data: entries = [], isLoading } = useQuery<any[]>({
+    queryKey: ["portal-contact-entries", itemId],
+    queryFn: async () => {
+      const res = await fetch(`/api/portal/contact-entries/${itemId}`);
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+  });
+
+  const createMut = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch(`/api/portal/contact-entries/${itemId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["portal-contact-entries", itemId] });
+      resetForm();
+      toast({ title: "Contact added" });
+    },
+  });
+
+  const updateMut = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const res = await fetch(`/api/portal/contact-entries/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["portal-contact-entries", itemId] });
+      setEditId(null);
+      resetForm();
+    },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/portal/contact-entries/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["portal-contact-entries", itemId] });
+      toast({ title: "Contact removed" });
+    },
+  });
+
+  function resetForm() {
+    setForm({ name: "", agency: "", titleRank: "", email: "", officePhone: "", cellPhone: "", needsDropbox: false, contactType: "client" });
+    setAddingEntry(false);
+  }
+
+  function startEdit(entry: any) {
+    setEditId(entry.id);
+    setForm({
+      name: entry.name || "",
+      agency: entry.agency || "",
+      titleRank: entry.titleRank || "",
+      email: entry.email || "",
+      officePhone: entry.officePhone || "",
+      cellPhone: entry.cellPhone || "",
+      needsDropbox: entry.needsDropbox || false,
+      contactType: entry.contactType || "client",
+    });
+  }
+
+  function formatPhone(val: string): string {
+    const digits = val.replace(/\D/g, "").slice(0, 10);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+
+  const clientEntries = entries.filter((e: any) => e.contactType !== "data_contact");
+  const dataEntries = entries.filter((e: any) => e.contactType === "data_contact");
+
+  if (isLoading) return <Skeleton className="h-24 w-full" />;
+
+  return (
+    <div className="space-y-4" data-testid="contact-entry-table">
+      <div>
+        <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+          <Users className="w-4 h-4" />Client Contacts
+          <Badge variant="secondary" className="text-xs">{clientEntries.length}</Badge>
+        </h4>
+        {clientEntries.length > 0 && (
+          <div className="border rounded-lg overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="text-xs">
+                  <TableHead className="py-2">Name</TableHead>
+                  <TableHead className="py-2">Agency</TableHead>
+                  <TableHead className="py-2">Title/Rank</TableHead>
+                  <TableHead className="py-2">Email</TableHead>
+                  <TableHead className="py-2">Office Phone</TableHead>
+                  <TableHead className="py-2">Cell Phone</TableHead>
+                  <TableHead className="py-2 w-12">Dropbox</TableHead>
+                  {canEdit && <TableHead className="py-2 w-16"></TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {clientEntries.map((entry: any) => (
+                  <TableRow key={entry.id} data-testid={`contact-row-${entry.id}`}>
+                    {editId === entry.id ? (
+                      <>
+                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} data-testid="input-edit-contact-name" /></TableCell>
+                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.agency} onChange={e => setForm(p => ({ ...p, agency: e.target.value }))} /></TableCell>
+                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.titleRank} onChange={e => setForm(p => ({ ...p, titleRank: e.target.value }))} /></TableCell>
+                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} /></TableCell>
+                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.officePhone} onChange={e => setForm(p => ({ ...p, officePhone: formatPhone(e.target.value) }))} /></TableCell>
+                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.cellPhone} onChange={e => setForm(p => ({ ...p, cellPhone: formatPhone(e.target.value) }))} /></TableCell>
+                        <TableCell className="py-1 text-center"><Checkbox checked={form.needsDropbox} onCheckedChange={v => setForm(p => ({ ...p, needsDropbox: !!v }))} /></TableCell>
+                        <TableCell className="py-1">
+                          <div className="flex gap-1">
+                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => updateMut.mutate({ id: entry.id, data: form })} data-testid="button-save-edit"><Check className="w-3 h-3" /></Button>
+                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setEditId(null); resetForm(); }}><X className="w-3 h-3" /></Button>
+                          </div>
+                        </TableCell>
+                      </>
+                    ) : (
+                      <>
+                        <TableCell className="py-1.5 text-xs font-medium">{entry.name}</TableCell>
+                        <TableCell className="py-1.5 text-xs">{entry.agency || "—"}</TableCell>
+                        <TableCell className="py-1.5 text-xs">{entry.titleRank || "—"}</TableCell>
+                        <TableCell className="py-1.5 text-xs">{entry.email || "—"}</TableCell>
+                        <TableCell className="py-1.5 text-xs">{entry.officePhone || "—"}</TableCell>
+                        <TableCell className="py-1.5 text-xs">{entry.cellPhone || "—"}</TableCell>
+                        <TableCell className="py-1.5 text-xs text-center">{entry.needsDropbox ? "X" : ""}</TableCell>
+                        {canEdit && (
+                          <TableCell className="py-1.5">
+                            <div className="flex gap-1">
+                              <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => startEdit(entry)} data-testid={`button-edit-contact-${entry.id}`}><Edit2 className="w-3 h-3" /></Button>
+                              <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive" onClick={() => deleteMut.mutate(entry.id)} data-testid={`button-delete-contact-${entry.id}`}><Trash2 className="w-3 h-3" /></Button>
+                            </div>
+                          </TableCell>
+                        )}
+                      </>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </div>
+
+      {dataEntries.length > 0 && (
+        <div>
+          <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+            <FileText className="w-4 h-4" />Incident Data & GIS Contacts
+            <Badge variant="secondary" className="text-xs">{dataEntries.length}</Badge>
+          </h4>
+          <div className="border rounded-lg overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="text-xs">
+                  <TableHead className="py-2">Name</TableHead>
+                  <TableHead className="py-2">Role</TableHead>
+                  <TableHead className="py-2">Email</TableHead>
+                  <TableHead className="py-2">Phone</TableHead>
+                  {canEdit && <TableHead className="py-2 w-16"></TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {dataEntries.map((entry: any) => (
+                  <TableRow key={entry.id} data-testid={`data-contact-row-${entry.id}`}>
+                    <TableCell className="py-1.5 text-xs font-medium">{entry.name}</TableCell>
+                    <TableCell className="py-1.5 text-xs">{entry.titleRank || "—"}</TableCell>
+                    <TableCell className="py-1.5 text-xs">{entry.email || "—"}</TableCell>
+                    <TableCell className="py-1.5 text-xs">{entry.officePhone || entry.cellPhone || "—"}</TableCell>
+                    {canEdit && (
+                      <TableCell className="py-1.5">
+                        <div className="flex gap-1">
+                          <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => startEdit(entry)}><Edit2 className="w-3 h-3" /></Button>
+                          <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive" onClick={() => deleteMut.mutate(entry.id)}><Trash2 className="w-3 h-3" /></Button>
+                        </div>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
+
+      {canEdit && !addingEntry && (
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => { setForm(p => ({ ...p, contactType: "client" })); setAddingEntry(true); }} data-testid="button-add-contact">
+            <Plus className="w-3.5 h-3.5 mr-1" />Add Contact
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => { setForm(p => ({ ...p, contactType: "data_contact" })); setAddingEntry(true); }} data-testid="button-add-data-contact">
+            <Plus className="w-3.5 h-3.5 mr-1" />Add Data Contact
+          </Button>
+        </div>
+      )}
+
+      {addingEntry && (
+        <div className="border rounded-lg p-3 bg-muted/30 space-y-3" data-testid="add-contact-form">
+          <h4 className="text-sm font-medium">{form.contactType === "data_contact" ? "Add Data Contact" : "Add Contact"}</h4>
+          <div className="grid grid-cols-2 gap-2">
+            <Input placeholder="Name *" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="h-8 text-sm" data-testid="input-contact-name" />
+            <Input placeholder="Agency" value={form.agency} onChange={e => setForm(p => ({ ...p, agency: e.target.value }))} className="h-8 text-sm" data-testid="input-contact-agency" />
+            <Input placeholder="Title/Rank" value={form.titleRank} onChange={e => setForm(p => ({ ...p, titleRank: e.target.value }))} className="h-8 text-sm" data-testid="input-contact-title" />
+            <Input placeholder="Email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="h-8 text-sm" data-testid="input-contact-email" />
+            <Input placeholder="Office Phone" value={form.officePhone} onChange={e => setForm(p => ({ ...p, officePhone: formatPhone(e.target.value) }))} className="h-8 text-sm" data-testid="input-contact-office" />
+            <Input placeholder="Cell Phone" value={form.cellPhone} onChange={e => setForm(p => ({ ...p, cellPhone: formatPhone(e.target.value) }))} className="h-8 text-sm" data-testid="input-contact-cell" />
+          </div>
+          <div className="flex items-center gap-2">
+            <Checkbox id="dropbox" checked={form.needsDropbox} onCheckedChange={v => setForm(p => ({ ...p, needsDropbox: !!v }))} />
+            <label htmlFor="dropbox" className="text-xs">Needs Dropbox access</label>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => createMut.mutate(form)} disabled={!form.name || createMut.isPending} data-testid="button-save-contact">
+              {createMut.isPending ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Check className="w-3 h-3 mr-1" />}Save
+            </Button>
+            <Button size="sm" variant="outline" onClick={resetForm} data-testid="button-cancel-contact">Cancel</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PortalItemRow({ item }: { item: any }) {
   const { toast } = useToast();
   const [expanded, setExpanded] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [contactFormOpen, setContactFormOpen] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadNotes, setUploadNotes] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const cfg = INTAKE_STATUS_CONFIG[item.status || "Sent"] || INTAKE_STATUS_CONFIG["Sent"];
   const StatusIcon = cfg.icon;
+  const hasOnlineForm = item.itemType === "both" || item.itemType === "online_form";
+  const hasTemplate = !!item.templateUrl;
+  const hasFileUpload = item.itemType !== "online_form";
 
   const uploadMut = useMutation({
     mutationFn: async () => {
@@ -193,6 +436,7 @@ function PortalItemRow({ item }: { item: any }) {
             <span className="text-sm font-medium">{item.title}</span>
             {item.required && <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-300">Required</Badge>}
             {isOverdue && <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-400">Overdue</Badge>}
+            {hasOnlineForm && <Badge variant="outline" className="text-xs text-blue-600 dark:text-blue-400 border-blue-300">Online Form</Badge>}
           </div>
           {item.description && <p className="text-xs text-muted-foreground mt-0.5">{item.description}</p>}
           <div className="flex items-center gap-3 mt-1 flex-wrap">
@@ -208,11 +452,21 @@ function PortalItemRow({ item }: { item: any }) {
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <Badge variant="secondary" className={cfg.color}>
             <StatusIcon className="w-3 h-3 mr-1" />{item.status}
           </Badge>
-          {canUpload && (
+          {hasTemplate && canUpload && (
+            <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); window.open(item.templateUrl, "_blank"); }} data-testid={`button-portal-download-${item.id}`}>
+              <Download className="w-3.5 h-3.5 mr-1" />Template
+            </Button>
+          )}
+          {hasOnlineForm && canUpload && (
+            <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setContactFormOpen(true); setExpanded(true); }} data-testid={`button-portal-online-${item.id}`}>
+              <UserPlus className="w-3.5 h-3.5 mr-1" />Enter Online
+            </Button>
+          )}
+          {hasFileUpload && canUpload && (
             <Button size="sm" onClick={(e) => { e.stopPropagation(); setUploadOpen(true); }} data-testid={`button-portal-upload-${item.id}`}>
               <Upload className="w-3.5 h-3.5 mr-1" />Upload
             </Button>
@@ -229,6 +483,10 @@ function PortalItemRow({ item }: { item: any }) {
                 {revisionComments[revisionComments.length - 1].body.replace("[Revision Request] ", "")}
               </p>
             </div>
+          )}
+
+          {hasOnlineForm && (
+            <ContactEntryTable itemId={item.id} canEdit={canUpload} />
           )}
 
           {submissions.length > 0 && (
@@ -260,7 +518,7 @@ function PortalItemRow({ item }: { item: any }) {
             </div>
           )}
 
-          {submissions.length === 0 && canUpload && (
+          {submissions.length === 0 && !hasOnlineForm && canUpload && (
             <p className="text-sm text-muted-foreground text-center py-2">
               No submissions yet. Click <strong>Upload</strong> to submit your documents.
             </p>
@@ -279,6 +537,18 @@ function PortalItemRow({ item }: { item: any }) {
           <DialogHeader><DialogTitle>Submit: {item.title}</DialogTitle></DialogHeader>
           {item.description && (
             <p className="text-sm text-muted-foreground">{item.description}</p>
+          )}
+          {hasTemplate && (
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900">
+              <Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-blue-700 dark:text-blue-400">Fillable template available</p>
+                <p className="text-xs text-blue-600 dark:text-blue-400">Download, fill out, and upload the completed form.</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => window.open(item.templateUrl, "_blank")} data-testid={`button-dialog-download-${item.id}`}>
+                <Download className="w-3.5 h-3.5 mr-1" />Download
+              </Button>
+            </div>
           )}
           <div className="space-y-4">
             <div>

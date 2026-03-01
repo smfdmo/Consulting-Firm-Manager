@@ -78,6 +78,10 @@ Client logos are imported from `attached_assets/` via Vite's `@assets` alias and
   - Item Edit dialog: due date, internal owner (staff), client owner selectors
   - Revision Request dialog: requires a comment, auto-creates [Revision Request] comment
   - Submission History: shows version numbers (v1, v2, etc.) for each submission
+- Contact Directory: `contact_entries` table for online form entry; `itemType` field on intake_items ("file_upload", "online_form", "both"); `templateUrl` for downloadable templates
+  - API: `/api/portal/contact-entries/:itemId` (GET/POST), `/api/portal/contact-entries/:id` (PATCH/DELETE)
+  - Fillable .docx template at `/Contact_Information_Template.docx`
+  - Portal shows dual mode: download template button + enter online contact table + file upload
 - Client Portal: Data collection section showing items in "Sent" or later statuses with upload capability
 - Notifications: Bell icon in admin header, auto-created on submission/revision, mark-as-read
 

@@ -39,6 +39,8 @@ import {
   type InsertSocSection, type SocSection,
   projectMilestones,
   type InsertProjectMilestone, type ProjectMilestone,
+  contactEntries,
+  type InsertContactEntry, type ContactEntry,
   intakePackages, intakeItems, intakeSubmissions, submissionFiles, intakeComments, intakeStatusHistory, notifications,
   type InsertIntakePackage, type IntakePackage,
   type InsertIntakeItem, type IntakeItem,
@@ -233,6 +235,11 @@ export interface IStorage {
   createSocSection(data: InsertSocSection): Promise<SocSection>;
   updateSocSection(id: number, data: Partial<InsertSocSection>): Promise<SocSection | undefined>;
   deleteSocSection(id: number): Promise<void>;
+
+  getContactEntries(intakeItemId: number): Promise<ContactEntry[]>;
+  createContactEntry(data: InsertContactEntry): Promise<ContactEntry>;
+  updateContactEntry(id: number, data: Partial<InsertContactEntry>): Promise<ContactEntry | undefined>;
+  deleteContactEntry(id: number): Promise<void>;
 
   getMilestones(projectId: number): Promise<ProjectMilestone[]>;
   createMilestone(data: InsertProjectMilestone): Promise<ProjectMilestone>;
@@ -1084,6 +1091,21 @@ export class DatabaseStorage implements IStorage {
   }
   async deleteSocSection(id: number): Promise<void> {
     await db.delete(socSections).where(eq(socSections.id, id));
+  }
+
+  async getContactEntries(intakeItemId: number): Promise<ContactEntry[]> {
+    return db.select().from(contactEntries).where(eq(contactEntries.intakeItemId, intakeItemId)).orderBy(contactEntries.sortOrder);
+  }
+  async createContactEntry(data: InsertContactEntry): Promise<ContactEntry> {
+    const [item] = await db.insert(contactEntries).values(data).returning();
+    return item;
+  }
+  async updateContactEntry(id: number, data: Partial<InsertContactEntry>): Promise<ContactEntry | undefined> {
+    const [item] = await db.update(contactEntries).set(data).where(eq(contactEntries.id, id)).returning();
+    return item;
+  }
+  async deleteContactEntry(id: number): Promise<void> {
+    await db.delete(contactEntries).where(eq(contactEntries.id, id));
   }
 
   async getMilestones(projectId: number): Promise<ProjectMilestone[]> {

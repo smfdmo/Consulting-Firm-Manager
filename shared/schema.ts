@@ -499,9 +499,26 @@ export const intakeItems = pgTable("intake_items", {
   assignedInternalUserId: integer("assigned_internal_user_id"),
   assignedClientUserId: integer("assigned_client_user_id"),
   status: text("status").default("Not Sent"),
+  itemType: text("item_type").default("file_upload"),
+  templateUrl: text("template_url"),
   sortOrder: integer("sort_order").default(0),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const contactEntries = pgTable("contact_entries", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  intakeItemId: integer("intake_item_id").notNull(),
+  name: text("name").notNull(),
+  agency: text("agency"),
+  titleRank: text("title_rank"),
+  email: text("email"),
+  officePhone: text("office_phone"),
+  cellPhone: text("cell_phone"),
+  needsDropbox: boolean("needs_dropbox").default(false),
+  contactType: text("contact_type").default("client"),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const intakeSubmissions = pgTable("intake_submissions", {
@@ -628,6 +645,10 @@ export type SocSection = typeof socSections.$inferSelect;
 export const insertProjectMilestoneSchema = createInsertSchema(projectMilestones).omit({ id: true, createdAt: true });
 export type InsertProjectMilestone = z.infer<typeof insertProjectMilestoneSchema>;
 export type ProjectMilestone = typeof projectMilestones.$inferSelect;
+
+export const insertContactEntrySchema = createInsertSchema(contactEntries).omit({ id: true, createdAt: true });
+export type InsertContactEntry = z.infer<typeof insertContactEntrySchema>;
+export type ContactEntry = typeof contactEntries.$inferSelect;
 
 export const insertIntakePackageSchema = createInsertSchema(intakePackages).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertIntakeItemSchema = createInsertSchema(intakeItems).omit({ id: true, createdAt: true, updatedAt: true });
