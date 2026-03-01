@@ -389,10 +389,88 @@ export async function registerRoutes(
     res.json(project);
   });
 
+  const PROJECT_TYPE_TASKS: Record<string, string[]> = {
+    strategic_plan: [
+      "Site Visit(s) (if applicable)",
+      "Task 1-A: Project Initiation",
+      "Task 1-B: Acquisition of Data & Information",
+      "Task 1-C: Stakeholder Input & Field Work (office hours only)",
+      "Project Team Meetings (15 min., every other week)",
+      "Component A: General Summary of the Community & Constituents",
+      "Component B: Analysis & Summary of Services Provided",
+      "Staffing",
+      "Special Operations",
+      "Review of performance goals, objectives, and measures",
+      "Component H: Conclusions, & Recommendations",
+      "Team Revisions after Technical Review",
+    ],
+    standards_of_cover: [
+      "Site Visit(s) (if applicable)",
+      "Task 1-A: Project Initiation",
+      "Task 1-B: Acquisition of Data & Information",
+      "Task 1-C: Stakeholder Input & Field Work (office hours only)",
+      "Project Team Meetings (15 min., every other week)",
+      "Component A: General Summary of the Community & Constituents",
+      "Component B: Analysis & Summary of Services Provided",
+      "Staffing",
+      "Special Operations",
+      "Review of performance goals, objectives, and measures",
+      "Component H: Conclusions, & Recommendations",
+      "Team Revisions after Technical Review",
+    ],
+    community_risk_assessment: [
+      "Site Visit(s) (if applicable)",
+      "Task 1-A: Project Initiation",
+      "Task 1-B: Acquisition of Data & Information",
+      "Task 1-C: Stakeholder Input & Community Engagement",
+      "Project Team Meetings (15 min., every other week)",
+      "Community Risk Identification & Hazard Analysis",
+      "Risk Classification & Prioritization",
+      "Vulnerability Assessment",
+      "Community Demographics & Growth Analysis",
+      "Historical Incident Data Analysis",
+      "Resource Capability Assessment",
+      "Risk Reduction Strategies & Recommendations",
+      "Draft Report & Review",
+      "Final Report Delivery",
+    ],
+    fire_department_assessment: [
+      "Site Visit(s) (if applicable)",
+      "Task 1-A: Project Initiation",
+      "Task 1-B: Acquisition of Data & Information",
+      "Task 1-C: Stakeholder Interviews & Field Work",
+      "Project Team Meetings (15 min., every other week)",
+      "Governance & Administration Review",
+      "Financial Review & Budget Analysis",
+      "Staffing & Personnel Assessment",
+      "Training & Professional Development Review",
+      "Operations & Service Delivery Analysis",
+      "Apparatus & Equipment Assessment",
+      "Facilities & Infrastructure Assessment",
+      "Communications & Technology Review",
+      "Recommendations & Implementation Plan",
+      "Draft Report & Review",
+      "Final Report Delivery",
+    ],
+  };
+
   app.post("/api/projects", async (req, res) => {
     const parsed = insertProjectSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Invalid data", errors: parsed.error.errors });
     const project = await storage.createProject(parsed.data);
+
+    const taskTemplates = PROJECT_TYPE_TASKS[project.projectType || ""];
+    if (taskTemplates) {
+      for (const title of taskTemplates) {
+        await storage.createTask({
+          projectId: project.id,
+          title,
+          priority: "medium",
+          assignedEntity: "SPS",
+        });
+      }
+    }
+
     res.status(201).json(project);
   });
 

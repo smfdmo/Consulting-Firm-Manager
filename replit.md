@@ -40,6 +40,12 @@ A full-stack web application for managing a consulting operation with two entiti
 ## Client Logos
 Client logos are imported from `attached_assets/` via Vite's `@assets` alias and mapped by client name in `client/src/pages/clients.tsx`. All 9 clients have logos.
 
+## Project Types & Auto-Task Generation
+- Field: `projectType` on projects table (strategic_plan, standards_of_cover, community_risk_assessment, fire_department_assessment, other)
+- When a project is created with a type (not "other"), tasks are auto-generated from templates in `PROJECT_TYPE_TASKS` constant in routes.ts
+- Project type shown as badge on project list and detail pages
+- Auto-generated project numbers (YY-XXX format) assigned on project creation
+
 ## Modules
 
 ### Strategic Planning Module

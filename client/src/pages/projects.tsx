@@ -20,9 +20,18 @@ import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/
 import { useLocation } from "wouter";
 import type { Project, Client, Associate, ProjectAssignment, Task } from "@shared/schema";
 
+const PROJECT_TYPE_LABELS: Record<string, string> = {
+  strategic_plan: "Strategic Plan",
+  standards_of_cover: "Standards of Cover",
+  community_risk_assessment: "Community Risk Assessment",
+  fire_department_assessment: "Fire Department Assessment",
+  other: "Other",
+};
+
 const projectFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
   clientId: z.string().min(1, "Client is required"),
+  projectType: z.string().default("other"),
   description: z.string().optional().default(""),
   status: z.string().default("pipeline"),
   contractType: z.string().default("hourly"),
@@ -45,6 +54,7 @@ function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; proje
     defaultValues: {
       name: project?.name || "",
       clientId: project ? String(project.clientId) : "",
+      projectType: project?.projectType || "other",
       description: project?.description || "",
       status: project?.status || "pipeline",
       contractType: project?.contractType || "hourly",
@@ -115,6 +125,25 @@ function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; proje
               <FormControl><SelectTrigger data-testid="select-client"><SelectValue placeholder="Select client" /></SelectTrigger></FormControl>
               <SelectContent>{clients.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
             </Select>
+            <FormMessage />
+          </FormItem>
+        )} />
+        <FormField control={form.control} name="projectType" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Project Type</FormLabel>
+            <Select value={field.value} onValueChange={field.onChange}>
+              <FormControl><SelectTrigger data-testid="select-project-type"><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+              <SelectContent>
+                <SelectItem value="strategic_plan">Strategic Plan</SelectItem>
+                <SelectItem value="standards_of_cover">Standards of Cover</SelectItem>
+                <SelectItem value="community_risk_assessment">Community Risk Assessment</SelectItem>
+                <SelectItem value="fire_department_assessment">Fire Department Assessment</SelectItem>
+                <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+            {!project && field.value !== "other" && (
+              <p className="text-xs text-muted-foreground">Tasks will be auto-generated based on the selected project type.</p>
+            )}
             <FormMessage />
           </FormItem>
         )} />
@@ -626,6 +655,7 @@ export default function Projects() {
                       {project.projectNumber && <span className="text-xs font-mono text-muted-foreground" data-testid={`text-project-number-${project.id}`}>{project.projectNumber}</span>}
                       <h3 className="font-medium text-sm text-primary" data-testid={`link-project-${project.id}`}>{project.name}</h3>
                       <Badge variant="secondary" className={getStatusColor(project.status || "pipeline")}>{project.status}</Badge>
+                      {project.projectType && project.projectType !== "other" && <Badge variant="outline" className="text-xs">{PROJECT_TYPE_LABELS[project.projectType] || project.projectType}</Badge>}
                       <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
                       <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />
                     </div>

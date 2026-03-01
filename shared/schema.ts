@@ -74,9 +74,13 @@ export const associates = pgTable("associates", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const projectTypeEnum = ["strategic_plan", "standards_of_cover", "community_risk_assessment", "fire_department_assessment", "other"] as const;
+export type ProjectType = (typeof projectTypeEnum)[number];
+
 export const projects = pgTable("projects", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   projectNumber: text("project_number"),
+  projectType: text("project_type").default("other"),
   clientId: integer("client_id").notNull(),
   name: text("name").notNull(),
   description: text("description"),

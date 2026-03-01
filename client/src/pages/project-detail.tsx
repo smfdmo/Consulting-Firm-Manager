@@ -345,6 +345,15 @@ export default function ProjectDetail() {
           {project.projectNumber && <Badge variant="secondary" className="text-xs font-mono" data-testid="text-project-number">{project.projectNumber}</Badge>}
           <Badge variant="secondary" className={getStatusColor(project.status || "pipeline")}>{project.status}</Badge>
           <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
+          {project.projectType && project.projectType !== "other" && (
+            <Badge variant="outline" className="text-xs bg-primary/5" data-testid="text-project-type">
+              {project.projectType === "strategic_plan" ? "Strategic Plan" :
+               project.projectType === "standards_of_cover" ? "Standards of Cover" :
+               project.projectType === "community_risk_assessment" ? "Community Risk Assessment" :
+               project.projectType === "fire_department_assessment" ? "Fire Department Assessment" :
+               project.projectType}
+            </Badge>
+          )}
           <Link href={`/strategic-plan/${projectId}`}>
             <Button variant="outline" size="sm" data-testid="button-strategic-plan">
               <Target className="w-3.5 h-3.5 mr-1" />Strategic Plan
