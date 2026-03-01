@@ -54,7 +54,30 @@ function PortalDataCollection({ clientId, isPreview, token }: { clientId: number
   });
 
   if (isLoading) return <Skeleton className="h-48" />;
-  if (dcData.length === 0) return null;
+  if (dcData.length === 0) {
+    if (isPreview) {
+      return (
+        <Card data-testid="card-portal-data-collection-empty">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <FolderOpen className="w-4 h-4" />
+              Data Collection Requests
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <div className="text-center py-6">
+              <FolderOpen className="w-10 h-10 mx-auto text-muted-foreground mb-3" />
+              <p className="text-sm text-muted-foreground mb-1">No data collection items are visible to this client yet.</p>
+              <p className="text-xs text-muted-foreground">
+                Go to the project's Data Collection page, initialize packages, and click <strong>"Send All"</strong> to make items visible here.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
+    return null;
+  }
 
   const totalItems = dcData.reduce((acc: number, g: any) => acc + g.items.length, 0);
   const completedItems = dcData.reduce((acc: number, g: any) => acc + g.items.filter((i: any) => i.status === "Approved").length, 0);
@@ -413,6 +436,8 @@ function PortalContent({ data, isViewingAs, onExitViewAs, portalToken }: { data:
           </CardContent>
         </Card>
 
+        <PortalDataCollection clientId={client.id} isPreview={isViewingAs} token={portalToken} />
+
         <Card data-testid="card-portal-invoices">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
@@ -509,8 +534,6 @@ function PortalContent({ data, isViewingAs, onExitViewAs, portalToken }: { data:
             </CardContent>
           </Card>
         )}
-
-        <PortalDataCollection clientId={client.id} isPreview={isViewingAs} token={portalToken} />
 
         <footer className="text-center text-xs text-muted-foreground py-4 border-t">
           Strategic Public Safety Solutions LLC · Client Portal
