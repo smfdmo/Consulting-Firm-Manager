@@ -545,6 +545,7 @@ function DetailContactForm({ clientId, contact, onSuccess }: { clientId: number;
 
 const newProjectSchema = z.object({
   name: z.string().min(1, "Project name is required"),
+  projectType: z.string().default("other"),
   description: z.string().optional().default(""),
   contractType: z.string().default("fixed"),
   billingMethod: z.string().default("fixed"),
@@ -561,6 +562,7 @@ function NewProjectForm({ clientId, onSuccess }: { clientId: number; onSuccess: 
     resolver: zodResolver(newProjectSchema),
     defaultValues: {
       name: "",
+      projectType: "other",
       description: "",
       contractType: "fixed",
       billingMethod: "fixed",
@@ -582,6 +584,7 @@ function NewProjectForm({ clientId, onSuccess }: { clientId: number; onSuccess: 
     createMutation.mutate({
       name: values.name,
       clientId,
+      projectType: values.projectType,
       description: values.description || null,
       contractType: values.contractType,
       billingMethod: values.billingMethod,
@@ -598,6 +601,24 @@ function NewProjectForm({ clientId, onSuccess }: { clientId: number; onSuccess: 
             <FormLabel>Project Name</FormLabel>
             <FormControl><Input {...field} placeholder="e.g., Vallejo Casino Project" data-testid="input-new-project-name" /></FormControl>
             <FormMessage />
+          </FormItem>
+        )} />
+        <FormField control={form.control} name="projectType" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Project Type</FormLabel>
+            <Select value={field.value} onValueChange={field.onChange}>
+              <FormControl><SelectTrigger data-testid="select-new-project-type"><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+              <SelectContent>
+                <SelectItem value="strategic_plan">Strategic Plan</SelectItem>
+                <SelectItem value="standards_of_cover">Standards of Cover</SelectItem>
+                <SelectItem value="community_risk_assessment">Community Risk Assessment</SelectItem>
+                <SelectItem value="fire_department_assessment">Fire Department Assessment</SelectItem>
+                <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+            {field.value !== "other" && (
+              <p className="text-xs text-muted-foreground">Tasks will be auto-generated based on the selected project type.</p>
+            )}
           </FormItem>
         )} />
         <FormField control={form.control} name="description" render={({ field }) => (

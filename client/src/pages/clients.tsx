@@ -475,6 +475,7 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
 
 const clientProjectFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
+  projectType: z.string().default("other"),
   description: z.string().optional().default(""),
   status: z.string().default("pipeline"),
   contractType: z.string().default("hourly"),
@@ -492,6 +493,7 @@ function ClientProjectForm({ clientId, onSuccess }: { clientId: number; onSucces
     resolver: zodResolver(clientProjectFormSchema),
     defaultValues: {
       name: "",
+      projectType: "other",
       description: "",
       status: "pipeline",
       contractType: "hourly",
@@ -535,6 +537,24 @@ function ClientProjectForm({ clientId, onSuccess }: { clientId: number; onSucces
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <FormField control={form.control} name="name" render={({ field }) => (
           <FormItem><FormLabel>Project Name</FormLabel><FormControl><Input {...field} data-testid={`input-new-project-name-${clientId}`} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="projectType" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Project Type</FormLabel>
+            <Select value={field.value} onValueChange={field.onChange}>
+              <FormControl><SelectTrigger data-testid={`select-project-type-${clientId}`}><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+              <SelectContent>
+                <SelectItem value="strategic_plan">Strategic Plan</SelectItem>
+                <SelectItem value="standards_of_cover">Standards of Cover</SelectItem>
+                <SelectItem value="community_risk_assessment">Community Risk Assessment</SelectItem>
+                <SelectItem value="fire_department_assessment">Fire Department Assessment</SelectItem>
+                <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+            {field.value !== "other" && (
+              <p className="text-xs text-muted-foreground">Tasks will be auto-generated based on the selected project type.</p>
+            )}
+          </FormItem>
         )} />
         <FormField control={form.control} name="description" render={({ field }) => (
           <FormItem><FormLabel>Description</FormLabel><FormControl><Input {...field} data-testid={`input-new-project-desc-${clientId}`} /></FormControl></FormItem>
