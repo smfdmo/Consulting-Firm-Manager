@@ -91,8 +91,7 @@ export async function registerRoutes(
     res.json(data);
   });
 
-  app.get("/api/portal/preview/:clientId/data-collection", requireAuth, async (req, res) => {
-    const clientId = Number(req.params.clientId);
+  async function buildPortalDataCollection(clientId: number) {
     const projects = await storage.getProjects();
     const clientProjects = projects.filter(p => p.clientId === clientId);
     const result: any[] = [];
@@ -102,30 +101,31 @@ export async function registerRoutes(
         const items = await storage.getIntakeItems(pkg.id);
         const visibleItems = items.filter(i => i.status !== "Not Sent");
         if (visibleItems.length > 0) {
-          result.push({ project: proj, package: pkg, items: visibleItems });
+          const itemsWithSubmissions = await Promise.all(visibleItems.map(async (item) => {
+            const submissions = await storage.getIntakeSubmissions(item.id);
+            const subsWithFiles = await Promise.all(submissions.map(async (sub) => {
+              const files = await storage.getSubmissionFiles(sub.id);
+              return { ...sub, files };
+            }));
+            const comments = await storage.getIntakeComments(item.id);
+            return { ...item, submissions: subsWithFiles, comments };
+          }));
+          result.push({ project: proj, package: pkg, items: itemsWithSubmissions });
         }
       }
     }
-    res.json(result);
+    return result;
+  }
+
+  app.get("/api/portal/preview/:clientId/data-collection", requireAuth, async (req, res) => {
+    const clientId = Number(req.params.clientId);
+    res.json(await buildPortalDataCollection(clientId));
   });
 
   app.get("/api/portal/:token/data-collection", async (req, res) => {
     const client = await storage.getClientByPortalToken(req.params.token);
     if (!client) return res.status(404).json({ message: "Invalid portal link" });
-    const projects = await storage.getProjects();
-    const clientProjects = projects.filter(p => p.clientId === client.id);
-    const result: any[] = [];
-    for (const proj of clientProjects) {
-      const packages = await storage.getIntakePackages(proj.id);
-      for (const pkg of packages) {
-        const items = await storage.getIntakeItems(pkg.id);
-        const visibleItems = items.filter(i => i.status !== "Not Sent");
-        if (visibleItems.length > 0) {
-          result.push({ project: proj, package: pkg, items: visibleItems });
-        }
-      }
-    }
-    res.json(result);
+    res.json(await buildPortalDataCollection(client.id));
   });
 
   app.post("/api/portal/submit/:itemId", async (req, res) => {

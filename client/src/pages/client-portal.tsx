@@ -56,36 +56,70 @@ function PortalDataCollection({ clientId, isPreview, token }: { clientId: number
   if (isLoading) return <Skeleton className="h-48" />;
   if (dcData.length === 0) return null;
 
+  const totalItems = dcData.reduce((acc: number, g: any) => acc + g.items.length, 0);
+  const completedItems = dcData.reduce((acc: number, g: any) => acc + g.items.filter((i: any) => i.status === "Approved").length, 0);
+  const needsAction = dcData.reduce((acc: number, g: any) => acc + g.items.filter((i: any) => i.status === "Sent" || i.status === "Revision Requested").length, 0);
+
   return (
-    <Card data-testid="card-portal-data-collection">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <FolderOpen className="w-4 h-4" />
-          Data Collection
-          <Badge variant="secondary" className="ml-auto">
-            {dcData.reduce((acc: number, g: any) => acc + g.items.length, 0)} items
-          </Badge>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="pt-0 space-y-4">
-        {dcData.map((group: any) => (
-          <div key={`${group.project.id}-${group.package.id}`} className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium">{group.project.name}</span>
-              <span className="text-xs text-muted-foreground">· {group.package.name}</span>
+    <div className="space-y-6" data-testid="card-portal-data-collection">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <FolderOpen className="w-4 h-4" />
+            Data Collection Requests
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <p className="text-sm text-muted-foreground mb-4">
+            Please review the items below and upload the requested documents or complete the required information. Items marked as <span className="text-red-600 dark:text-red-400 font-medium">Required</span> must be submitted.
+          </p>
+          <div className="grid grid-cols-3 gap-3 mb-4">
+            <div className="text-center p-3 rounded-lg bg-muted/50">
+              <p className="text-2xl font-semibold" data-testid="text-portal-total-items">{totalItems}</p>
+              <p className="text-xs text-muted-foreground">Total Requested</p>
             </div>
-            {group.items.map((item: IntakeItem) => (
+            <div className="text-center p-3 rounded-lg bg-amber-50 dark:bg-amber-950/20">
+              <p className="text-2xl font-semibold text-amber-700 dark:text-amber-400" data-testid="text-portal-needs-action">{needsAction}</p>
+              <p className="text-xs text-muted-foreground">Needs Your Action</p>
+            </div>
+            <div className="text-center p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/20">
+              <p className="text-2xl font-semibold text-emerald-700 dark:text-emerald-400" data-testid="text-portal-completed">{completedItems}</p>
+              <p className="text-xs text-muted-foreground">Approved</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {dcData.map((group: any) => (
+        <Card key={`${group.project.id}-${group.package.id}`} data-testid={`portal-package-${group.package.id}`}>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base flex items-center gap-2">
+                <FolderOpen className="w-4 h-4" />
+                {group.package.name}
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary" className="text-xs">
+                  {group.items.filter((i: any) => i.status === "Approved").length}/{group.items.length} complete
+                </Badge>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">{group.project.name}</p>
+          </CardHeader>
+          <CardContent className="pt-0 space-y-2">
+            {group.items.map((item: any) => (
               <PortalItemRow key={item.id} item={item} />
             ))}
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
   );
 }
 
-function PortalItemRow({ item }: { item: IntakeItem }) {
+function PortalItemRow({ item }: { item: any }) {
   const { toast } = useToast();
+  const [expanded, setExpanded] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadNotes, setUploadNotes] = useState("");
@@ -107,84 +141,168 @@ function PortalItemRow({ item }: { item: IntakeItem }) {
       return res.json();
     },
     onSuccess: () => {
-      toast({ title: "Files submitted successfully" });
+      toast({ title: "Submitted successfully!" });
       setUploadOpen(false);
       setSelectedFiles([]);
       setUploadNotes("");
       queryClient.invalidateQueries({ queryKey: ["portal-data-collection"] });
     },
+    onError: () => {
+      toast({ title: "Upload failed", description: "Please try again.", variant: "destructive" });
+    },
   });
 
   const canUpload = item.status === "Sent" || item.status === "Revision Requested";
+  const submissions = item.submissions || [];
+  const comments = item.comments || [];
+  const revisionComments = comments.filter((c: any) => c.body?.startsWith("[Revision Request]"));
+  const isOverdue = item.dueDate && new Date(item.dueDate + "T23:59:59") < new Date() && item.status !== "Approved";
 
   return (
-    <div className="flex items-center justify-between p-3 border rounded-lg" data-testid={`portal-item-${item.id}`}>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">{item.title}</span>
-          {item.required && <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-300">Required</Badge>}
+    <div className={`border rounded-lg transition-colors ${canUpload ? "border-amber-200 dark:border-amber-900/50 bg-amber-50/30 dark:bg-amber-950/10" : ""} ${item.status === "Approved" ? "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/30 dark:bg-emerald-950/10" : ""} ${isOverdue ? "border-red-300 dark:border-red-800" : ""}`} data-testid={`portal-item-${item.id}`}>
+      <div
+        className="flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/30 transition-colors"
+        onClick={() => setExpanded(!expanded)}
+        data-testid={`portal-toggle-item-${item.id}`}
+      >
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm font-medium">{item.title}</span>
+            {item.required && <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-300">Required</Badge>}
+            {isOverdue && <Badge variant="outline" className="text-xs text-red-600 dark:text-red-400 border-red-400">Overdue</Badge>}
+          </div>
+          {item.description && <p className="text-xs text-muted-foreground mt-0.5">{item.description}</p>}
+          <div className="flex items-center gap-3 mt-1 flex-wrap">
+            {item.dueDate && (
+              <span className={`text-xs flex items-center gap-1 ${isOverdue ? "text-red-600 dark:text-red-400 font-medium" : "text-muted-foreground"}`}>
+                <Clock className="w-3 h-3" />Due: {formatDate(item.dueDate)}
+              </span>
+            )}
+            {submissions.length > 0 && (
+              <span className="text-xs text-muted-foreground flex items-center gap-1">
+                <FileText className="w-3 h-3" />{submissions.length} submission{submissions.length > 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
         </div>
-        {item.description && <p className="text-xs text-muted-foreground mt-0.5">{item.description}</p>}
-        {item.dueDate && <p className="text-xs text-muted-foreground mt-0.5">Due: {formatDate(item.dueDate)}</p>}
+        <div className="flex items-center gap-2 shrink-0">
+          <Badge variant="secondary" className={cfg.color}>
+            <StatusIcon className="w-3 h-3 mr-1" />{item.status}
+          </Badge>
+          {canUpload && (
+            <Button size="sm" onClick={(e) => { e.stopPropagation(); setUploadOpen(true); }} data-testid={`button-portal-upload-${item.id}`}>
+              <Upload className="w-3.5 h-3.5 mr-1" />Upload
+            </Button>
+          )}
+        </div>
       </div>
-      <div className="flex items-center gap-2">
-        <Badge variant="secondary" className={cfg.color}>
-          <StatusIcon className="w-3 h-3 mr-1" />{item.status}
-        </Badge>
-        {canUpload && (
-          <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" data-testid={`button-portal-upload-${item.id}`}>
-                <Upload className="w-3.5 h-3.5 mr-1" />Upload
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader><DialogTitle>Submit: {item.title}</DialogTitle></DialogHeader>
-              <div className="space-y-4">
-                <div>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={e => setSelectedFiles(Array.from(e.target.files || []))}
-                    data-testid={`input-portal-file-${item.id}`}
-                  />
-                  <Button variant="outline" onClick={() => fileRef.current?.click()} data-testid={`button-portal-choose-${item.id}`}>
-                    <Paperclip className="w-3.5 h-3.5 mr-1" />Choose Files
-                  </Button>
-                  {selectedFiles.length > 0 && (
-                    <div className="mt-2 space-y-1">
-                      {selectedFiles.map((f, i) => (
-                        <div key={i} className="text-xs flex items-center gap-1">
-                          <FileText className="w-3 h-3" />{f.name} ({(f.size / 1024).toFixed(1)} KB)
+
+      {expanded && (
+        <div className="border-t p-3 space-y-3 bg-muted/10">
+          {item.status === "Revision Requested" && revisionComments.length > 0 && (
+            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900" data-testid={`portal-revision-note-${item.id}`}>
+              <p className="text-xs font-medium text-red-700 dark:text-red-400 mb-1">Revision Requested:</p>
+              <p className="text-sm text-red-700 dark:text-red-400">
+                {revisionComments[revisionComments.length - 1].body.replace("[Revision Request] ", "")}
+              </p>
+            </div>
+          )}
+
+          {submissions.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Previous Submissions</h4>
+              {submissions.map((sub: any, idx: number) => (
+                <div key={sub.id} className="p-2 rounded border bg-background text-sm" data-testid={`portal-submission-${sub.id}`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="text-xs">v{submissions.length - idx}</Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(sub.submittedAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <Badge variant="secondary" className="text-xs">{sub.status}</Badge>
+                  </div>
+                  {sub.notes && <p className="text-xs text-muted-foreground mt-1">{sub.notes}</p>}
+                  {sub.files && sub.files.length > 0 && (
+                    <div className="mt-1 space-y-0.5">
+                      {sub.files.map((f: any) => (
+                        <div key={f.id} className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Paperclip className="w-3 h-3" />{f.fileName} ({(f.fileSize / 1024).toFixed(1)} KB)
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
-                <Textarea
-                  placeholder="Notes (optional)"
-                  value={uploadNotes}
-                  onChange={e => setUploadNotes(e.target.value)}
-                  data-testid={`input-portal-notes-${item.id}`}
-                />
-              </div>
-              <DialogFooter>
-                <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-                <Button
-                  onClick={() => uploadMut.mutate()}
-                  disabled={selectedFiles.length === 0 || uploadMut.isPending}
-                  data-testid={`button-portal-submit-${item.id}`}
-                >
-                  {uploadMut.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Upload className="w-3.5 h-3.5 mr-1" />}
-                  Submit
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        )}
-      </div>
+              ))}
+            </div>
+          )}
+
+          {submissions.length === 0 && canUpload && (
+            <p className="text-sm text-muted-foreground text-center py-2">
+              No submissions yet. Click <strong>Upload</strong> to submit your documents.
+            </p>
+          )}
+
+          {item.status === "Approved" && (
+            <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="w-4 h-4" />This item has been reviewed and approved.
+            </div>
+          )}
+        </div>
+      )}
+
+      <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Submit: {item.title}</DialogTitle></DialogHeader>
+          {item.description && (
+            <p className="text-sm text-muted-foreground">{item.description}</p>
+          )}
+          <div className="space-y-4">
+            <div>
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={e => setSelectedFiles(Array.from(e.target.files || []))}
+                data-testid={`input-portal-file-${item.id}`}
+              />
+              <Button variant="outline" onClick={() => fileRef.current?.click()} className="w-full h-20 border-dashed" data-testid={`button-portal-choose-${item.id}`}>
+                <div className="flex flex-col items-center gap-1">
+                  <Paperclip className="w-5 h-5" />
+                  <span className="text-sm">Click to choose files</span>
+                </div>
+              </Button>
+              {selectedFiles.length > 0 && (
+                <div className="mt-2 space-y-1">
+                  {selectedFiles.map((f, i) => (
+                    <div key={i} className="text-xs flex items-center gap-1 p-1.5 rounded bg-muted">
+                      <FileText className="w-3 h-3" />{f.name} ({(f.size / 1024).toFixed(1)} KB)
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <Textarea
+              placeholder="Add notes about this submission (optional)"
+              value={uploadNotes}
+              onChange={e => setUploadNotes(e.target.value)}
+              data-testid={`input-portal-notes-${item.id}`}
+            />
+          </div>
+          <DialogFooter>
+            <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+            <Button
+              onClick={() => uploadMut.mutate()}
+              disabled={selectedFiles.length === 0 || uploadMut.isPending}
+              data-testid={`button-portal-submit-${item.id}`}
+            >
+              {uploadMut.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Upload className="w-3.5 h-3.5 mr-1" />}
+              Submit
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
