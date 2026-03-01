@@ -791,7 +791,7 @@ export default function ProjectDataCollection() {
   const initMut = useMutation({
     mutationFn: () => apiRequest("POST", `/api/projects/${projectId}/initialize-data-collection`),
     onSuccess: () => {
-      toast({ title: "Data collection initialized with default packages" });
+      toast({ title: "Data collection initialized and sent to client" });
       refetchPackages();
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "readiness"] });
     },
@@ -844,7 +844,7 @@ export default function ProjectDataCollection() {
             {packages.length === 0 && (
               <Button onClick={() => initMut.mutate()} disabled={initMut.isPending} data-testid="button-initialize">
                 {initMut.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <FolderOpen className="w-4 h-4 mr-1" />}
-                Initialize Default Packages
+                Initialize & Send to Client
               </Button>
             )}
             <Dialog open={addPackageOpen} onOpenChange={setAddPackageOpen}>
@@ -889,7 +889,7 @@ export default function ProjectDataCollection() {
             </p>
             <Button size="lg" onClick={() => initMut.mutate()} disabled={initMut.isPending} data-testid="button-initialize-center">
               {initMut.isPending ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <FolderOpen className="w-5 h-5 mr-2" />}
-              Initialize Data Collection
+              Initialize & Send to Client
             </Button>
           </CardContent>
         </Card>

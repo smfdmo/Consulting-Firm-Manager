@@ -1334,18 +1334,24 @@ export async function registerRoutes(
       const items = defaultItems[pkg.name] || [];
       let sortOrder = 0;
       for (const item of items) {
-        await storage.createIntakeItem({
+        const createdItem = await storage.createIntakeItem({
           packageId: pkg.id,
           title: item.title,
           description: item.description,
           required: item.required,
           sortOrder: sortOrder++,
-          status: "Not Sent",
+          status: "Sent",
+        });
+        await storage.createIntakeStatusHistory({
+          intakeItemId: createdItem.id,
+          oldStatus: "Not Sent",
+          newStatus: "Sent",
+          changedByUserId: (req as any).session?.userId ?? 1,
         });
       }
     }
 
-    res.status(201).json({ message: "Data collection initialized", packages: created });
+    res.status(201).json({ message: "Data collection initialized and sent to client", packages: created });
   });
 
   app.post("/api/intake-items/:id/publish-all", async (req, res) => {
