@@ -17,7 +17,7 @@ import { ImageUpload } from "@/components/image-upload";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Plus, Search, Mail, Phone, MapPin, Building2, Globe, User, FileText, DollarSign, Star, Trash2, Pencil, UserPlus, Link2, Copy, LinkIcon, ChevronRight, FolderKanban, ChevronDown, ListTodo, Calendar, CalendarClock, Receipt, Eye, Lock, Send, MessageSquare } from "lucide-react";
-import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/lib/formatters";
+import { getStatusColor, formatCurrency, formatDate, getPriorityColor, formatPhoneNumber } from "@/lib/formatters";
 import { useLocation } from "wouter";
 import type { Client, Contact, Project, Task, Invoice, ProgressSnapshot, ProjectUpdate } from "@shared/schema";
 import apTritonLogo from "@assets/image_1772154110057.jpeg";
@@ -142,7 +142,7 @@ function ContactForm({ clientId, contact, onSuccess }: { clientId: number; conta
           <FormField control={form.control} name="phone" render={({ field }) => (
             <FormItem>
               <FormLabel>Phone</FormLabel>
-              <FormControl><Input {...field} data-testid="input-contact-phone" /></FormControl>
+              <FormControl><Input {...field} onChange={e => field.onChange(formatPhoneNumber(e.target.value))} placeholder="555-123-4567" data-testid="input-contact-phone" /></FormControl>
             </FormItem>
           )} />
         </div>
@@ -450,7 +450,7 @@ function ClientForm({ client, onSuccess }: { client?: Client | null; onSuccess: 
               <FormField control={form.control} name="contactPhone" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Phone</FormLabel>
-                  <FormControl><Input {...field} placeholder="(555) 123-4567" data-testid="input-contact-phone-primary" /></FormControl>
+                  <FormControl><Input {...field} onChange={e => field.onChange(formatPhoneNumber(e.target.value))} placeholder="555-123-4567" data-testid="input-contact-phone-primary" /></FormControl>
                 </FormItem>
               )} />
             </div>

@@ -17,7 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Plus, Search, Mail, Phone, MapPin, UserCheck, Pencil, Trash2, User, Crown, Building2, FolderKanban, Receipt, DollarSign, ChevronDown, Send, Clock } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { formatCurrency, formatDate, getStatusColor } from "@/lib/formatters";
+import { formatCurrency, formatDate, getStatusColor, formatPhoneNumber } from "@/lib/formatters";
 import type { Associate, Project, ProjectAssignment, AssociateInvoice, TimeEntry } from "@shared/schema";
 
 const roleColors: Record<string, string> = {
@@ -151,7 +151,7 @@ function AssociateForm({ associate, onSuccess }: { associate?: Associate | null;
           <FormField control={form.control} name="phone" render={({ field }) => (
             <FormItem>
               <FormLabel>Phone</FormLabel>
-              <FormControl><Input {...field} data-testid="input-associate-phone" /></FormControl>
+              <FormControl><Input {...field} onChange={e => field.onChange(formatPhoneNumber(e.target.value))} placeholder="555-123-4567" data-testid="input-associate-phone" /></FormControl>
             </FormItem>
           )} />
         </div>

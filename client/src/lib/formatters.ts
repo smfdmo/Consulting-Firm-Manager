@@ -43,6 +43,13 @@ export function getEntityBadge(entity: string): string {
     : "bg-violet-500/10 text-violet-700 dark:text-violet-400";
 }
 
+export function formatPhoneNumber(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 10);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+}
+
 export function getPriorityColor(priority: string): string {
   switch (priority) {
     case "high": return "bg-red-500/10 text-red-700 dark:text-red-400";

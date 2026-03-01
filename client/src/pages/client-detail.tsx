@@ -21,7 +21,7 @@ import {
   FolderKanban, ListTodo, Users, FileText, Trash2, Clock, Building2, Upload, Loader2,
   Pencil, UserPlus, Star, ChevronRight, ChevronDown, ArrowUp, ArrowDown,
 } from "lucide-react";
-import { getStatusColor, formatCurrency, formatDate, getPriorityColor } from "@/lib/formatters";
+import { getStatusColor, formatCurrency, formatDate, getPriorityColor, formatPhoneNumber } from "@/lib/formatters";
 import { Link, useRoute } from "wouter";
 import type { Client, Contact, Project, Task } from "@shared/schema";
 
@@ -412,7 +412,7 @@ function EditClientForm({ client, onSuccess }: { client: Client; onSuccess: () =
               <FormField control={form.control} name="contactPhone" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Phone</FormLabel>
-                  <FormControl><Input {...field} placeholder="(555) 123-4567" data-testid="input-edit-contact-phone" /></FormControl>
+                  <FormControl><Input {...field} onChange={e => field.onChange(formatPhoneNumber(e.target.value))} placeholder="555-123-4567" data-testid="input-edit-contact-phone" /></FormControl>
                 </FormItem>
               )} />
             </div>
@@ -515,7 +515,7 @@ function DetailContactForm({ clientId, contact, onSuccess }: { clientId: number;
           <FormField control={form.control} name="phone" render={({ field }) => (
             <FormItem>
               <FormLabel>Phone</FormLabel>
-              <FormControl><Input {...field} data-testid="input-detail-contact-phone" /></FormControl>
+              <FormControl><Input {...field} onChange={e => field.onChange(formatPhoneNumber(e.target.value))} placeholder="555-123-4567" data-testid="input-detail-contact-phone" /></FormControl>
             </FormItem>
           )} />
         </div>
