@@ -49,6 +49,15 @@ Client logos are imported from `attached_assets/` via Vite's `@assets` alias and
 - Frontend: `/strategic-plans` (listing), `/strategic-plan/:projectId` (tabbed editor)
 - Tabs: SWOT, Stakeholders, Mission/Vision/Values, Goals & Objectives, Metrics, Sections
 
+### Project Milestones / Strategic Plan Timeline
+- Table: `project_milestones` (id, project_id, phase, title, offset_days, due_date, completed_date, status, sort_order, created_at)
+- Status values: not_started, in_progress, complete
+- 13 default Strategic Plan milestones across 5 phases, auto-created when Strategic Plan is initialized or manually via Timeline page
+- Dates calculated as offsets from project start date (anchor); recalculable when start date changes
+- API: `/api/projects/:projectId/milestones` (GET), `/api/projects/:projectId/initialize-milestones` (POST), `/api/milestones/:id` (PATCH), `/api/projects/:projectId/recalculate-milestones` (POST)
+- Frontend: `/projects/:projectId/timeline` — phased timeline view with progress bars, status cycling, date editing, recalculation dialog
+- When project start date changes and milestones exist, user is prompted to recalculate or keep current dates
+
 ### Standards of Cover Module
 - Tables: `soc_reports`, `community_profiles`, `risk_assessments`, `call_volume_data`, `deployment_analysis`, `staffing_scenarios`, `apparatus_inventory`, `station_analysis`, `compliance_benchmarks`, `soc_sections`
 - All tied to project/client via `soc_reports.projectId` and `soc_reports.clientId`

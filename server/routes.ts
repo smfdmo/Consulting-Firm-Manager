@@ -11,6 +11,7 @@ import { eq } from "drizzle-orm";
 import {
   insertProjectSchema, insertProjectAssignmentSchema, insertAssociateInvoiceSchema, insertProjectUpdateSchema,
 } from "@shared/schema";
+import { z } from "zod";
 import { requireAuth } from "./auth";
 
 const upload = multer({
@@ -737,6 +738,28 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  const STRATEGIC_PLAN_MILESTONES = [
+    { phase: "Phase 1 – Initiation", title: "Project Kickoff Scheduled", offsetDays: 7, sortOrder: 1 },
+    { phase: "Phase 1 – Initiation", title: "Data Collection Open", offsetDays: 7, sortOrder: 2 },
+    { phase: "Phase 1 – Initiation", title: "Data Collection Due", offsetDays: 28, sortOrder: 3 },
+    { phase: "Phase 2 – Discovery and Engagement", title: "Stakeholder Interviews Complete", offsetDays: 42, sortOrder: 4 },
+    { phase: "Phase 2 – Discovery and Engagement", title: "Community Survey Closes", offsetDays: 35, sortOrder: 5 },
+    { phase: "Phase 2 – Discovery and Engagement", title: "Leadership or Board Workshop 1 Complete", offsetDays: 45, sortOrder: 6 },
+    { phase: "Phase 3 – Analysis and Drafting", title: "Draft Vision and Goals Framework Complete", offsetDays: 59, sortOrder: 7 },
+    { phase: "Phase 3 – Analysis and Drafting", title: "Internal Draft Complete", offsetDays: 80, sortOrder: 8 },
+    { phase: "Phase 4 – Review and Revision", title: "Draft Released to Client", offsetDays: 90, sortOrder: 9 },
+    { phase: "Phase 4 – Review and Revision", title: "Client Comment Period Closes", offsetDays: 104, sortOrder: 10 },
+    { phase: "Phase 4 – Review and Revision", title: "Revised Draft Complete", offsetDays: 118, sortOrder: 11 },
+    { phase: "Phase 5 – Adoption and Final", title: "Board Presentation Scheduled", offsetDays: 120, sortOrder: 12 },
+    { phase: "Phase 5 – Adoption and Final", title: "Final Plan Delivered", offsetDays: 123, sortOrder: 13 },
+  ];
+
+  function addDays(dateStr: string, days: number): string {
+    const d = new Date(dateStr);
+    d.setDate(d.getDate() + days);
+    return d.toISOString().split("T")[0];
+  }
+
   // ==================== Strategic Planning Module Routes ====================
 
   app.get("/api/strategic-plans", async (_req, res) => {
@@ -761,6 +784,23 @@ export async function registerRoutes(
       title: req.body.title || `Strategic Plan - ${project.name}`,
       status: "draft",
     });
+
+    const existingMilestones = await storage.getMilestones(projectId);
+    if (existingMilestones.length === 0) {
+      const anchorDate = project.startDate || new Date().toISOString().split("T")[0];
+      for (const m of STRATEGIC_PLAN_MILESTONES) {
+        await storage.createMilestone({
+          projectId,
+          phase: m.phase,
+          title: m.title,
+          offsetDays: m.offsetDays,
+          dueDate: addDays(anchorDate, m.offsetDays),
+          status: "not_started",
+          sortOrder: m.sortOrder,
+        });
+      }
+    }
+
     res.status(201).json(plan);
   });
 
@@ -887,6 +927,80 @@ export async function registerRoutes(
   app.delete("/api/plan-sections/:id", async (req, res) => {
     await storage.deletePlanSection(Number(req.params.id));
     res.status(204).send();
+  });
+
+  // ==================== Project Milestones Routes ====================
+
+  app.get("/api/projects/:projectId/milestones", async (req, res) => {
+    const milestones = await storage.getMilestones(Number(req.params.projectId));
+    res.json(milestones);
+  });
+
+  app.post("/api/projects/:projectId/initialize-milestones", async (req, res) => {
+    const projectId = Number(req.params.projectId);
+    const project = await storage.getProject(projectId);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+
+    const existing = await storage.getMilestones(projectId);
+    if (existing.length > 0) return res.status(400).json({ error: "Milestones already exist for this project" });
+
+    const anchorDate = project.startDate || new Date().toISOString().split("T")[0];
+    const created = [];
+    for (const m of STRATEGIC_PLAN_MILESTONES) {
+      const milestone = await storage.createMilestone({
+        projectId,
+        phase: m.phase,
+        title: m.title,
+        offsetDays: m.offsetDays,
+        dueDate: addDays(anchorDate, m.offsetDays),
+        status: "not_started",
+        sortOrder: m.sortOrder,
+      });
+      created.push(milestone);
+    }
+    res.status(201).json(created);
+  });
+
+  const milestoneUpdateSchema = z.object({
+    status: z.enum(["not_started", "in_progress", "complete"]).optional(),
+    dueDate: z.string().nullable().optional(),
+    completedDate: z.string().nullable().optional(),
+    title: z.string().optional(),
+    phase: z.string().optional(),
+    sortOrder: z.number().optional(),
+  });
+
+  app.patch("/api/milestones/:id", async (req, res) => {
+    const parsed = milestoneUpdateSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid data", details: parsed.error.issues });
+    const milestone = await storage.updateMilestone(Number(req.params.id), parsed.data);
+    res.json(milestone);
+  });
+
+  app.delete("/api/milestones/:id", async (req, res) => {
+    await storage.deleteMilestone(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  app.post("/api/projects/:projectId/recalculate-milestones", async (req, res) => {
+    const projectId = Number(req.params.projectId);
+    const project = await storage.getProject(projectId);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+
+    const anchorDate = project.startDate || new Date().toISOString().split("T")[0];
+    const milestones = await storage.getMilestones(projectId);
+    const updated = [];
+    for (const m of milestones) {
+      if (m.offsetDays != null) {
+        const u = await storage.updateMilestone(m.id, {
+          dueDate: addDays(anchorDate, m.offsetDays),
+        });
+        updated.push(u);
+      } else {
+        updated.push(m);
+      }
+    }
+    res.json(updated);
   });
 
   // ==================== Standards of Cover Module Routes ====================

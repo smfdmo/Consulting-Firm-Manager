@@ -29,6 +29,7 @@ import SocReportPage from "@/pages/soc-report";
 import StrategicPlansList from "@/pages/strategic-plans-list";
 import SocReportsList from "@/pages/soc-reports-list";
 import ProjectDataCollection from "@/pages/project-data-collection";
+import StrategicPlanTimeline from "@/pages/strategic-plan-timeline";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type ViewAsContextType = {
@@ -62,6 +63,7 @@ function AdminRouter() {
       <Route path="/soc-reports" component={SocReportsList} />
       <Route path="/soc-report/:projectId" component={SocReportPage} />
       <Route path="/projects/:projectId/data-collection" component={ProjectDataCollection} />
+      <Route path="/projects/:projectId/timeline" component={StrategicPlanTimeline} />
       <Route path="/projects/:id" component={ProjectDetail} />
       <Route path="/projects" component={Projects} />
       <Route path="/tasks" component={Tasks} />

@@ -39,6 +39,7 @@ type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
 function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; project?: Project | null; onSuccess: () => void }) {
   const { toast } = useToast();
+  const [recalcProjectId, setRecalcProjectId] = useState<number | null>(null);
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: {
@@ -57,11 +58,30 @@ function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; proje
     },
   });
 
+  const recalcMut = useMutation({
+    mutationFn: (projectId: number) => apiRequest("POST", `/api/projects/${projectId}/recalculate-milestones`),
+    onSuccess: () => {
+      setRecalcProjectId(null);
+      toast({ title: "Milestone dates recalculated" });
+    },
+  });
+
   const createMutation = useMutation({
     mutationFn: (data: any) => apiRequest(project ? "PATCH" : "POST", project ? `/api/projects/${project.id}` : "/api/projects", data),
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard"] });
+      const newStartDate = form.getValues("startDate");
+      if (project && newStartDate && newStartDate !== (project.startDate || "")) {
+        try {
+          const res = await fetch(`/api/projects/${project.id}/milestones`, { credentials: "include" });
+          const milestones = await res.json();
+          if (Array.isArray(milestones) && milestones.length > 0) {
+            setRecalcProjectId(project.id);
+            return;
+          }
+        } catch {}
+      }
       onSuccess();
       toast({ title: project ? "Project updated" : "Project created" });
     },
@@ -184,6 +204,25 @@ function ProjectForm({ clients, project, onSuccess }: { clients: Client[]; proje
           </Button>
         </div>
       </form>
+      <Dialog open={recalcProjectId !== null} onOpenChange={(open) => { if (!open) { setRecalcProjectId(null); onSuccess(); toast({ title: "Project updated" }); } }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Project Start Date Changed</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            This project has timeline milestones. Would you like to recalculate their due dates based on the new start date, or keep the current dates?
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => { setRecalcProjectId(null); onSuccess(); toast({ title: "Project updated, milestone dates unchanged" }); }} data-testid="button-keep-dates">
+              Keep Current Dates
+            </Button>
+            <Button onClick={() => { if (recalcProjectId) recalcMut.mutate(recalcProjectId); onSuccess(); }} disabled={recalcMut.isPending} data-testid="button-recalc-dates">
+              {recalcMut.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <CalendarClock className="w-4 h-4 mr-1" />}
+              Recalculate Dates
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Form>
   );
 }

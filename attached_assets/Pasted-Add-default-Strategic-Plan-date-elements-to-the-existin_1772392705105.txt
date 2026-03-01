@@ -1,0 +1,32 @@
+Add default Strategic Plan date elements to the existing SPS project workflow.
+Goal: When a user creates or designates a project as a “Strategic Plan” project, SPS should automatically create a standard set of milestones with default due dates calculated from one anchor date. All dates must be editable.
+Anchor date: “Project Start Date” (contract execution date or notice to proceed date). If the user does not enter it, default it to today.
+Create these default milestones (with relative offsets from Project Start Date):
+Phase 1 – Initiation
+Project Kickoff Scheduled, due +7 days
+Data Collection Open, due +7 days (same as kickoff)
+Data Collection Due, due +28 days
+Phase 2 – Discovery and Engagement
+4) Stakeholder Interviews Complete, due +42 days
+5) Community Survey Closes, due +35 days
+6) Leadership or Board Workshop 1 Complete, due +45 days
+Phase 3 – Analysis and Drafting
+7) Draft Vision and Goals Framework Complete, due +59 days
+8) Internal Draft Complete, due +80 days
+Phase 4 – Review and Revision
+9) Draft Released to Client, due +90 days
+10) Client Comment Period Closes, due +104 days
+11) Revised Draft Complete, due +118 days
+Phase 5 – Adoption and Final
+12) Board Presentation Scheduled, due +120 days
+13) Final Plan Delivered, due +123 days
+Behavior requirements:
+Milestones should be auto-created only if they do not already exist for that project (no duplicates).
+If the Project Start Date is changed later, prompt the user to either:
+Recalculate milestone dates using the same offsets, or
+Keep manual dates unchanged.
+Display milestones in a “Strategic Plan Timeline” view grouped by phase.
+Show a simple status per milestone: Not Started, In Progress, Complete.
+Allow user to mark milestones complete and record completion date.
+These milestones should be separate from Data Collection checklist items, but the timeline view should show a “Data Collection Completion” indicator based on required intake items submitted/approved.
+Do not build SOC dates yet. Only implement Strategic Plan defaults.

@@ -354,6 +354,11 @@ export default function ProjectDetail() {
               <Shield className="w-3.5 h-3.5 mr-1" />Standards of Cover
             </Button>
           </Link>
+          <Link href={`/projects/${projectId}/timeline`}>
+            <Button variant="outline" size="sm" data-testid="button-timeline">
+              <CalendarClock className="w-3.5 h-3.5 mr-1" />Timeline
+            </Button>
+          </Link>
           <Link href={`/projects/${projectId}/data-collection`}>
             <Button variant="outline" size="sm" data-testid="button-data-collection">
               <FolderOpen className="w-3.5 h-3.5 mr-1" />Data Collection

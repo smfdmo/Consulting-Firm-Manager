@@ -37,6 +37,8 @@ import {
   type InsertStationAnalysis, type StationAnalysis,
   type InsertComplianceBenchmark, type ComplianceBenchmark,
   type InsertSocSection, type SocSection,
+  projectMilestones,
+  type InsertProjectMilestone, type ProjectMilestone,
   intakePackages, intakeItems, intakeSubmissions, submissionFiles, intakeComments, intakeStatusHistory, notifications,
   type InsertIntakePackage, type IntakePackage,
   type InsertIntakeItem, type IntakeItem,
@@ -231,6 +233,12 @@ export interface IStorage {
   createSocSection(data: InsertSocSection): Promise<SocSection>;
   updateSocSection(id: number, data: Partial<InsertSocSection>): Promise<SocSection | undefined>;
   deleteSocSection(id: number): Promise<void>;
+
+  getMilestones(projectId: number): Promise<ProjectMilestone[]>;
+  createMilestone(data: InsertProjectMilestone): Promise<ProjectMilestone>;
+  updateMilestone(id: number, data: Partial<InsertProjectMilestone>): Promise<ProjectMilestone | undefined>;
+  deleteMilestone(id: number): Promise<void>;
+  deleteMilestonesByProject(projectId: number): Promise<void>;
 
   getIntakePackages(projectId: number): Promise<IntakePackage[]>;
   createIntakePackage(data: InsertIntakePackage): Promise<IntakePackage>;
@@ -1076,6 +1084,24 @@ export class DatabaseStorage implements IStorage {
   }
   async deleteSocSection(id: number): Promise<void> {
     await db.delete(socSections).where(eq(socSections.id, id));
+  }
+
+  async getMilestones(projectId: number): Promise<ProjectMilestone[]> {
+    return db.select().from(projectMilestones).where(eq(projectMilestones.projectId, projectId)).orderBy(projectMilestones.sortOrder);
+  }
+  async createMilestone(data: InsertProjectMilestone): Promise<ProjectMilestone> {
+    const [item] = await db.insert(projectMilestones).values(data).returning();
+    return item;
+  }
+  async updateMilestone(id: number, data: Partial<InsertProjectMilestone>): Promise<ProjectMilestone | undefined> {
+    const [item] = await db.update(projectMilestones).set(data).where(eq(projectMilestones.id, id)).returning();
+    return item;
+  }
+  async deleteMilestone(id: number): Promise<void> {
+    await db.delete(projectMilestones).where(eq(projectMilestones.id, id));
+  }
+  async deleteMilestonesByProject(projectId: number): Promise<void> {
+    await db.delete(projectMilestones).where(eq(projectMilestones.projectId, projectId));
   }
 
   async getIntakePackages(projectId: number): Promise<IntakePackage[]> {

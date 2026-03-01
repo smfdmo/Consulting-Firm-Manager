@@ -356,6 +356,21 @@ export const planSections = pgTable("plan_sections", {
   sortOrder: integer("sort_order").default(0),
 });
 
+// ==================== Project Milestones ====================
+
+export const projectMilestones = pgTable("project_milestones", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  projectId: integer("project_id").notNull(),
+  phase: text("phase").notNull(),
+  title: text("title").notNull(),
+  offsetDays: integer("offset_days"),
+  dueDate: date("due_date"),
+  completedDate: date("completed_date"),
+  status: text("status").default("not_started"),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // ==================== Standards of Cover Module ====================
 
 export const socReports = pgTable("soc_reports", {
@@ -609,6 +624,10 @@ export type InsertComplianceBenchmark = z.infer<typeof insertComplianceBenchmark
 export type ComplianceBenchmark = typeof complianceBenchmarks.$inferSelect;
 export type InsertSocSection = z.infer<typeof insertSocSectionSchema>;
 export type SocSection = typeof socSections.$inferSelect;
+
+export const insertProjectMilestoneSchema = createInsertSchema(projectMilestones).omit({ id: true, createdAt: true });
+export type InsertProjectMilestone = z.infer<typeof insertProjectMilestoneSchema>;
+export type ProjectMilestone = typeof projectMilestones.$inferSelect;
 
 export const insertIntakePackageSchema = createInsertSchema(intakePackages).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertIntakeItemSchema = createInsertSchema(intakeItems).omit({ id: true, createdAt: true, updatedAt: true });
