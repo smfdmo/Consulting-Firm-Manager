@@ -884,9 +884,13 @@ export default function ProjectDataCollection() {
           <CardContent className="py-12 text-center">
             <FolderOpen className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium mb-2">No Data Collection Packages</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              Initialize default packages or create a custom one to start collecting client data.
+            <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">
+              Initialize default packages to create a <strong>"Start Here"</strong> section with key documents and a <strong>"Data Tables to be Completed"</strong> section with operational data requests.
             </p>
+            <Button size="lg" onClick={() => initMut.mutate()} disabled={initMut.isPending} data-testid="button-initialize-center">
+              {initMut.isPending ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <FolderOpen className="w-5 h-5 mr-2" />}
+              Initialize Data Collection
+            </Button>
           </CardContent>
         </Card>
       ) : (

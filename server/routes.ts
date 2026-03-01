@@ -1293,8 +1293,8 @@ export async function registerRoutes(
     }
 
     const defaultPackages = [
-      { name: "Organizational & Administrative", sortOrder: 0, isDefault: true },
-      { name: "Operational & Financial", sortOrder: 1, isDefault: true },
+      { name: "Start Here", sortOrder: 0, isDefault: true },
+      { name: "Data Tables to be Completed", sortOrder: 1, isDefault: true },
     ];
 
     const created = [];
@@ -1304,7 +1304,7 @@ export async function registerRoutes(
     }
 
     const defaultItems: Record<string, Array<{ title: string; description: string; required: boolean }>> = {
-      "Organizational & Administrative": [
+      "Start Here": [
         { title: "Organization Chart", description: "Current organizational structure diagram", required: true },
         { title: "Contact Directory", description: "Key personnel and department contact information", required: true },
         { title: "Mission & Vision Statements", description: "Current mission, vision, and values statements", required: true },
@@ -1313,20 +1313,20 @@ export async function registerRoutes(
         { title: "Interlocal/Mutual Aid Agreements", description: "Current mutual aid and interlocal agreements", required: true },
         { title: "Policies & SOPs", description: "Current standard operating procedures and policy manuals", required: true },
         { title: "Accreditation/Certification Records", description: "ISO, CFAI, or other accreditation documentation", required: false },
-      ],
-      "Operational & Financial": [
         { title: "Annual Budget", description: "Current and prior fiscal year budget documents", required: true },
         { title: "Audit Reports", description: "Most recent financial audit reports (last 3 years)", required: true },
         { title: "Revenue & Expenditure Reports", description: "Detailed revenue sources and expenditure breakdown", required: true },
+        { title: "Insurance/Risk Documents", description: "Insurance certificates, LOSAP, workers comp data", required: false },
+      ],
+      "Data Tables to be Completed": [
         { title: "Staffing & Personnel Data", description: "Current staffing levels, positions, certifications, and deployment data", required: true },
         { title: "Call Volume / Incident Data", description: "Incident reports, call volume statistics (last 3 years)", required: true },
         { title: "Response Time Data", description: "Response time statistics by district/station/unit", required: true },
         { title: "Apparatus & Equipment Inventory", description: "Fleet inventory with age, condition, and replacement schedule", required: true },
-        { title: "Facility/Station Assessments", description: "Station condition reports, square footage, capacity data", required: false },
-        { title: "Training Records & Certifications", description: "Training hours, certification status, compliance records", required: false },
+        { title: "Facility/Station Assessments", description: "Station condition reports, square footage, capacity data", required: true },
+        { title: "Training Records & Certifications", description: "Training hours, certification status, compliance records", required: true },
         { title: "Performance Metrics / KPIs", description: "Key performance indicators and benchmark data", required: true },
         { title: "Community Demographics", description: "Population data, growth projections, geographic/risk profiles", required: true },
-        { title: "Insurance/Risk Documents", description: "Insurance certificates, LOSAP, workers comp data", required: false },
       ],
     };
 
