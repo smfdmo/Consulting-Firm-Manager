@@ -342,6 +342,7 @@ export default function ProjectDetail() {
         </Link>
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-project-detail-name">{project.name}</h1>
+          {project.projectNumber && <Badge variant="secondary" className="text-xs font-mono" data-testid="text-project-number">{project.projectNumber}</Badge>}
           <Badge variant="secondary" className={getStatusColor(project.status || "pipeline")}>{project.status}</Badge>
           <Badge variant="outline" className="text-xs">{project.contractType}</Badge>
           <Link href={`/strategic-plan/${projectId}`}>

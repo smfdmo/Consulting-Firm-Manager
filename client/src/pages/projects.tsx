@@ -623,6 +623,7 @@ export default function Projects() {
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
+                      {project.projectNumber && <span className="text-xs font-mono text-muted-foreground" data-testid={`text-project-number-${project.id}`}>{project.projectNumber}</span>}
                       <h3 className="font-medium text-sm text-primary" data-testid={`link-project-${project.id}`}>{project.name}</h3>
                       <Badge variant="secondary" className={getStatusColor(project.status || "pipeline")}>{project.status}</Badge>
                       <Badge variant="outline" className="text-xs">{project.contractType}</Badge>

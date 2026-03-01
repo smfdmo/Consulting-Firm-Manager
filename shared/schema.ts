@@ -76,6 +76,7 @@ export const associates = pgTable("associates", {
 
 export const projects = pgTable("projects", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  projectNumber: text("project_number"),
   clientId: integer("client_id").notNull(),
   name: text("name").notNull(),
   description: text("description"),

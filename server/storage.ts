@@ -371,6 +371,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createProject(data: InsertProject): Promise<Project> {
+    if (!data.projectNumber) {
+      const year = new Date().getFullYear().toString().slice(-2);
+      const existing = await db.select().from(projects);
+      const yearProjects = existing.filter(p => p.projectNumber?.startsWith(year + "-"));
+      const maxNum = yearProjects.reduce((max, p) => {
+        const num = parseInt(p.projectNumber!.split("-")[1], 10);
+        return num > max ? num : max;
+      }, 0);
+      data = { ...data, projectNumber: `${year}-${String(maxNum + 1).padStart(3, "0")}` };
+    }
     const [project] = await db.insert(projects).values(data).returning();
     return project;
   }
