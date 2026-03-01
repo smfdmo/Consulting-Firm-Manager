@@ -140,11 +140,153 @@ function PortalDataCollection({ clientId, isPreview, token }: { clientId: number
   );
 }
 
+function InlineEditableRow({ entry, onSave, onDelete, canEdit, columns }: {
+  entry: any;
+  onSave: (id: number, data: any) => void;
+  onDelete: (id: number) => void;
+  canEdit: boolean;
+  columns: { key: string; placeholder: string; type?: string }[];
+}) {
+  const [editing, setEditing] = useState(false);
+  const [values, setValues] = useState<Record<string, any>>({});
+
+  function formatPhone(val: string): string {
+    const digits = val.replace(/\D/g, "").slice(0, 10);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+
+  function startEdit() {
+    const vals: Record<string, any> = {};
+    columns.forEach(c => { vals[c.key] = entry[c.key] || ""; });
+    vals.needsDropbox = entry.needsDropbox || false;
+    setValues(vals);
+    setEditing(true);
+  }
+
+  if (editing) {
+    return (
+      <TableRow className="bg-primary/5" data-testid={`contact-row-editing-${entry.id}`}>
+        {columns.map(col => (
+          <TableCell key={col.key} className="py-0.5 px-1">
+            <Input
+              className="h-7 text-xs border-primary/30 focus:border-primary rounded-sm"
+              value={values[col.key] || ""}
+              onChange={e => {
+                const val = col.type === "phone" ? formatPhone(e.target.value) : e.target.value;
+                setValues(p => ({ ...p, [col.key]: val }));
+              }}
+              data-testid={`input-edit-${col.key}-${entry.id}`}
+            />
+          </TableCell>
+        ))}
+        {columns.some(c => c.key === "name" && columns.length >= 5) && (
+          <TableCell className="py-0.5 px-1 text-center">
+            <Checkbox checked={values.needsDropbox || false} onCheckedChange={v => setValues(p => ({ ...p, needsDropbox: !!v }))} data-testid={`checkbox-dropbox-edit-${entry.id}`} />
+          </TableCell>
+        )}
+        <TableCell className="py-0.5 px-1">
+          <div className="flex gap-0.5">
+            <Button size="icon" variant="ghost" className="h-6 w-6 text-primary hover:text-primary" onClick={() => { onSave(entry.id, values); setEditing(false); }} data-testid={`button-save-edit-${entry.id}`}>
+              <Check className="w-3 h-3" />
+            </Button>
+            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setEditing(false)} data-testid={`button-cancel-edit-${entry.id}`}>
+              <X className="w-3 h-3" />
+            </Button>
+          </div>
+        </TableCell>
+      </TableRow>
+    );
+  }
+
+  return (
+    <TableRow className="hover:bg-muted/50 group" data-testid={`contact-row-${entry.id}`}>
+      {columns.map(col => (
+        <TableCell key={col.key} className="py-1.5 px-2 text-xs border-r border-border/50 last:border-r-0" onDoubleClick={() => canEdit && startEdit()}>
+          {col.key === "name" ? <span className="font-medium">{entry[col.key] || ""}</span> : (entry[col.key] || "")}
+        </TableCell>
+      ))}
+      {columns.some(c => c.key === "name" && columns.length >= 5) && (
+        <TableCell className="py-1.5 px-2 text-xs text-center border-r border-border/50" onDoubleClick={() => canEdit && startEdit()}>
+          {entry.needsDropbox ? "X" : ""}
+        </TableCell>
+      )}
+      <TableCell className="py-1.5 px-1 w-16">
+        {canEdit && (
+          <div className="flex gap-0.5 invisible group-hover:visible">
+            <Button size="icon" variant="ghost" className="h-5 w-5" onClick={startEdit} data-testid={`button-edit-contact-${entry.id}`}>
+              <Edit2 className="w-3 h-3" />
+            </Button>
+            <Button size="icon" variant="ghost" className="h-5 w-5 text-destructive" onClick={() => onDelete(entry.id)} data-testid={`button-delete-contact-${entry.id}`}>
+              <Trash2 className="w-3 h-3" />
+            </Button>
+          </div>
+        )}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function InlineNewRow({ columns, onSave, onCancel, showDropbox }: {
+  columns: { key: string; placeholder: string; type?: string }[];
+  onSave: (data: Record<string, any>) => void;
+  onCancel: () => void;
+  showDropbox?: boolean;
+}) {
+  const [values, setValues] = useState<Record<string, any>>(() => {
+    const v: Record<string, any> = {};
+    columns.forEach(c => { v[c.key] = ""; });
+    v.needsDropbox = false;
+    return v;
+  });
+
+  function formatPhone(val: string): string {
+    const digits = val.replace(/\D/g, "").slice(0, 10);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+
+  return (
+    <TableRow className="bg-green-500/5 border-t-2 border-green-500/20" data-testid="new-contact-row">
+      {columns.map(col => (
+        <TableCell key={col.key} className="py-0.5 px-1">
+          <Input
+            className="h-7 text-xs border-green-500/30 focus:border-green-500 rounded-sm"
+            placeholder={col.placeholder}
+            value={values[col.key] || ""}
+            onChange={e => {
+              const val = col.type === "phone" ? formatPhone(e.target.value) : e.target.value;
+              setValues(p => ({ ...p, [col.key]: val }));
+            }}
+            onKeyDown={e => { if (e.key === "Enter" && values.name) onSave(values); if (e.key === "Escape") onCancel(); }}
+            data-testid={`input-contact-${col.key}`}
+          />
+        </TableCell>
+      ))}
+      {showDropbox && (
+        <TableCell className="py-0.5 px-1 text-center">
+          <Checkbox checked={values.needsDropbox || false} onCheckedChange={v => setValues(p => ({ ...p, needsDropbox: !!v }))} data-testid="checkbox-dropbox-new" />
+        </TableCell>
+      )}
+      <TableCell className="py-0.5 px-1">
+        <div className="flex gap-0.5">
+          <Button size="icon" variant="ghost" className="h-6 w-6 text-green-600 hover:text-green-700" onClick={() => values.name && onSave(values)} disabled={!values.name} data-testid="button-save-contact">
+            <Check className="w-3 h-3" />
+          </Button>
+          <Button size="icon" variant="ghost" className="h-6 w-6" onClick={onCancel} data-testid="button-cancel-contact">
+            <X className="w-3 h-3" />
+          </Button>
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+}
+
 function ContactEntryTable({ itemId, canEdit }: { itemId: number; canEdit: boolean }) {
   const { toast } = useToast();
-  const [addingEntry, setAddingEntry] = useState(false);
-  const [editId, setEditId] = useState<number | null>(null);
-  const [form, setForm] = useState({ name: "", agency: "", titleRank: "", email: "", officePhone: "", cellPhone: "", needsDropbox: false, contactType: "client" });
+  const [addingType, setAddingType] = useState<string | null>(null);
 
   const { data: entries = [], isLoading } = useQuery<any[]>({
     queryKey: ["portal-contact-entries", itemId],
@@ -167,7 +309,7 @@ function ContactEntryTable({ itemId, canEdit }: { itemId: number; canEdit: boole
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["portal-contact-entries", itemId] });
-      resetForm();
+      setAddingType(null);
       toast({ title: "Contact added" });
     },
   });
@@ -184,8 +326,6 @@ function ContactEntryTable({ itemId, canEdit }: { itemId: number; canEdit: boole
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["portal-contact-entries", itemId] });
-      setEditId(null);
-      resetForm();
     },
   });
 
@@ -200,179 +340,198 @@ function ContactEntryTable({ itemId, canEdit }: { itemId: number; canEdit: boole
     },
   });
 
-  function resetForm() {
-    setForm({ name: "", agency: "", titleRank: "", email: "", officePhone: "", cellPhone: "", needsDropbox: false, contactType: "client" });
-    setAddingEntry(false);
-  }
+  const clientEntries = entries.filter((e: any) => e.contactType === "client" || (!e.contactType));
+  const incidentDataEntries = entries.filter((e: any) => e.contactType === "incident_data");
+  const gisEntries = entries.filter((e: any) => e.contactType === "gis_files");
+  const legacyDataEntries = entries.filter((e: any) => e.contactType === "data_contact");
 
-  function startEdit(entry: any) {
-    setEditId(entry.id);
-    setForm({
-      name: entry.name || "",
-      agency: entry.agency || "",
-      titleRank: entry.titleRank || "",
-      email: entry.email || "",
-      officePhone: entry.officePhone || "",
-      cellPhone: entry.cellPhone || "",
-      needsDropbox: entry.needsDropbox || false,
-      contactType: entry.contactType || "client",
-    });
-  }
+  const clientColumns = [
+    { key: "name", placeholder: "Name" },
+    { key: "agency", placeholder: "Agency" },
+    { key: "titleRank", placeholder: "Title/Rank" },
+    { key: "email", placeholder: "E-Mail" },
+    { key: "officePhone", placeholder: "Office Phone", type: "phone" },
+    { key: "cellPhone", placeholder: "Cell Phone", type: "phone" },
+  ];
 
-  function formatPhone(val: string): string {
-    const digits = val.replace(/\D/g, "").slice(0, 10);
-    if (digits.length <= 3) return digits;
-    if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
-    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
-  }
-
-  const clientEntries = entries.filter((e: any) => e.contactType !== "data_contact");
-  const dataEntries = entries.filter((e: any) => e.contactType === "data_contact");
+  const dataColumns = [
+    { key: "name", placeholder: "Name" },
+    { key: "email", placeholder: "E-Mail" },
+    { key: "officePhone", placeholder: "Office Phone", type: "phone" },
+    { key: "cellPhone", placeholder: "Cell Phone", type: "phone" },
+  ];
 
   if (isLoading) return <Skeleton className="h-24 w-full" />;
 
   return (
-    <div className="space-y-4" data-testid="contact-entry-table">
-      <div>
-        <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
-          <Users className="w-4 h-4" />Client Contacts
-          <Badge variant="secondary" className="text-xs">{clientEntries.length}</Badge>
-        </h4>
-        {clientEntries.length > 0 && (
-          <div className="border rounded-lg overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow className="text-xs">
-                  <TableHead className="py-2">Name</TableHead>
-                  <TableHead className="py-2">Agency</TableHead>
-                  <TableHead className="py-2">Title/Rank</TableHead>
-                  <TableHead className="py-2">Email</TableHead>
-                  <TableHead className="py-2">Office Phone</TableHead>
-                  <TableHead className="py-2">Cell Phone</TableHead>
-                  <TableHead className="py-2 w-12">Dropbox</TableHead>
-                  {canEdit && <TableHead className="py-2 w-16"></TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {clientEntries.map((entry: any) => (
-                  <TableRow key={entry.id} data-testid={`contact-row-${entry.id}`}>
-                    {editId === entry.id ? (
-                      <>
-                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} data-testid="input-edit-contact-name" /></TableCell>
-                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.agency} onChange={e => setForm(p => ({ ...p, agency: e.target.value }))} /></TableCell>
-                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.titleRank} onChange={e => setForm(p => ({ ...p, titleRank: e.target.value }))} /></TableCell>
-                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} /></TableCell>
-                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.officePhone} onChange={e => setForm(p => ({ ...p, officePhone: formatPhone(e.target.value) }))} /></TableCell>
-                        <TableCell className="py-1"><Input className="h-7 text-xs" value={form.cellPhone} onChange={e => setForm(p => ({ ...p, cellPhone: formatPhone(e.target.value) }))} /></TableCell>
-                        <TableCell className="py-1 text-center"><Checkbox checked={form.needsDropbox} onCheckedChange={v => setForm(p => ({ ...p, needsDropbox: !!v }))} /></TableCell>
-                        <TableCell className="py-1">
-                          <div className="flex gap-1">
-                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => updateMut.mutate({ id: entry.id, data: form })} data-testid="button-save-edit"><Check className="w-3 h-3" /></Button>
-                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setEditId(null); resetForm(); }}><X className="w-3 h-3" /></Button>
-                          </div>
-                        </TableCell>
-                      </>
-                    ) : (
-                      <>
-                        <TableCell className="py-1.5 text-xs font-medium">{entry.name}</TableCell>
-                        <TableCell className="py-1.5 text-xs">{entry.agency || "—"}</TableCell>
-                        <TableCell className="py-1.5 text-xs">{entry.titleRank || "—"}</TableCell>
-                        <TableCell className="py-1.5 text-xs">{entry.email || "—"}</TableCell>
-                        <TableCell className="py-1.5 text-xs">{entry.officePhone || "—"}</TableCell>
-                        <TableCell className="py-1.5 text-xs">{entry.cellPhone || "—"}</TableCell>
-                        <TableCell className="py-1.5 text-xs text-center">{entry.needsDropbox ? "X" : ""}</TableCell>
-                        {canEdit && (
-                          <TableCell className="py-1.5">
-                            <div className="flex gap-1">
-                              <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => startEdit(entry)} data-testid={`button-edit-contact-${entry.id}`}><Edit2 className="w-3 h-3" /></Button>
-                              <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive" onClick={() => deleteMut.mutate(entry.id)} data-testid={`button-delete-contact-${entry.id}`}><Trash2 className="w-3 h-3" /></Button>
-                            </div>
-                          </TableCell>
-                        )}
-                      </>
-                    )}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+    <div className="space-y-0 border rounded-lg overflow-hidden" data-testid="contact-entry-table">
+      <div className="bg-primary/10 dark:bg-primary/20 px-4 py-2 border-b">
+        <h3 className="text-sm font-semibold tracking-wide">Contact Information</h3>
+        {canEdit && <p className="text-[10px] text-muted-foreground mt-0.5">Double-click any row to edit. Press Enter to save new entries.</p>}
       </div>
 
-      {dataEntries.length > 0 && (
+      <div>
+        <div className="bg-muted/60 dark:bg-muted/30 px-4 py-1.5 border-b flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wider">Client Contacts</span>
+          {canEdit && (
+            <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={() => setAddingType("client")} data-testid="button-add-contact">
+              <Plus className="w-3 h-3 mr-1" />Add Row
+            </Button>
+          )}
+        </div>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/30">
+                <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[15%]">Name</TableHead>
+                <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[14%]">Agency</TableHead>
+                <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[13%]">Title/Rank</TableHead>
+                <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[18%]">E-Mail</TableHead>
+                <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[13%]">Office Phone</TableHead>
+                <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[13%]">Cell Phone</TableHead>
+                <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[6%] text-center">Dropbox*</TableHead>
+                <TableHead className="py-1.5 px-1 w-16"></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {clientEntries.map((entry: any) => (
+                <InlineEditableRow
+                  key={entry.id}
+                  entry={entry}
+                  onSave={(id, data) => updateMut.mutate({ id, data })}
+                  onDelete={(id) => deleteMut.mutate(id)}
+                  canEdit={canEdit}
+                  columns={clientColumns}
+                />
+              ))}
+              {clientEntries.length === 0 && addingType !== "client" && (
+                <TableRow>
+                  <TableCell colSpan={8} className="py-3 text-center text-xs text-muted-foreground italic">
+                    {canEdit ? 'Click "Add Row" to add contacts' : "No contacts entered yet"}
+                  </TableCell>
+                </TableRow>
+              )}
+              {addingType === "client" && (
+                <InlineNewRow
+                  columns={clientColumns}
+                  showDropbox
+                  onSave={(data) => createMut.mutate({ ...data, contactType: "client" })}
+                  onCancel={() => setAddingType(null)}
+                />
+              )}
+            </TableBody>
+          </Table>
+        </div>
+        <div className="px-4 py-1 border-t bg-muted/20">
+          <p className="text-[10px] text-muted-foreground italic">*Place an "X" for those who will need access to the Dropbox folder</p>
+        </div>
+      </div>
+
+      <div className="border-t-2 border-primary/20">
+        <div className="bg-muted/60 dark:bg-muted/30 px-4 py-1.5 border-b flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wider">Incident Data & GIS Files Contacts</span>
+        </div>
+
         <div>
-          <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
-            <FileText className="w-4 h-4" />Incident Data & GIS Contacts
-            <Badge variant="secondary" className="text-xs">{dataEntries.length}</Badge>
-          </h4>
-          <div className="border rounded-lg overflow-hidden">
+          <div className="px-4 py-1 bg-muted/20 border-b flex items-center justify-between">
+            <span className="text-[11px] font-medium">Incident Data</span>
+            {canEdit && (
+              <Button size="sm" variant="ghost" className="h-5 text-[10px] px-2" onClick={() => setAddingType("incident_data")} data-testid="button-add-incident-data">
+                <Plus className="w-3 h-3 mr-0.5" />Add
+              </Button>
+            )}
+          </div>
+          <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="text-xs">
-                  <TableHead className="py-2">Name</TableHead>
-                  <TableHead className="py-2">Role</TableHead>
-                  <TableHead className="py-2">Email</TableHead>
-                  <TableHead className="py-2">Phone</TableHead>
-                  {canEdit && <TableHead className="py-2 w-16"></TableHead>}
+                <TableRow className="bg-muted/30">
+                  <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[25%]">Name</TableHead>
+                  <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[30%]">E-Mail</TableHead>
+                  <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[20%]">Office Phone</TableHead>
+                  <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[20%]">Cell Phone</TableHead>
+                  <TableHead className="py-1.5 px-1 w-16"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {dataEntries.map((entry: any) => (
-                  <TableRow key={entry.id} data-testid={`data-contact-row-${entry.id}`}>
-                    <TableCell className="py-1.5 text-xs font-medium">{entry.name}</TableCell>
-                    <TableCell className="py-1.5 text-xs">{entry.titleRank || "—"}</TableCell>
-                    <TableCell className="py-1.5 text-xs">{entry.email || "—"}</TableCell>
-                    <TableCell className="py-1.5 text-xs">{entry.officePhone || entry.cellPhone || "—"}</TableCell>
-                    {canEdit && (
-                      <TableCell className="py-1.5">
-                        <div className="flex gap-1">
-                          <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => startEdit(entry)}><Edit2 className="w-3 h-3" /></Button>
-                          <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive" onClick={() => deleteMut.mutate(entry.id)}><Trash2 className="w-3 h-3" /></Button>
-                        </div>
-                      </TableCell>
-                    )}
-                  </TableRow>
+                {[...incidentDataEntries, ...legacyDataEntries].map((entry: any) => (
+                  <InlineEditableRow
+                    key={entry.id}
+                    entry={entry}
+                    onSave={(id, data) => updateMut.mutate({ id, data })}
+                    onDelete={(id) => deleteMut.mutate(id)}
+                    canEdit={canEdit}
+                    columns={dataColumns}
+                  />
                 ))}
+                {incidentDataEntries.length === 0 && legacyDataEntries.length === 0 && addingType !== "incident_data" && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-2 text-center text-xs text-muted-foreground italic">
+                      {canEdit ? 'Click "Add" to add incident data contacts' : "No contacts entered yet"}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {addingType === "incident_data" && (
+                  <InlineNewRow
+                    columns={dataColumns}
+                    onSave={(data) => createMut.mutate({ ...data, contactType: "incident_data" })}
+                    onCancel={() => setAddingType(null)}
+                  />
+                )}
               </TableBody>
             </Table>
           </div>
         </div>
-      )}
 
-      {canEdit && !addingEntry && (
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => { setForm(p => ({ ...p, contactType: "client" })); setAddingEntry(true); }} data-testid="button-add-contact">
-            <Plus className="w-3.5 h-3.5 mr-1" />Add Contact
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => { setForm(p => ({ ...p, contactType: "data_contact" })); setAddingEntry(true); }} data-testid="button-add-data-contact">
-            <Plus className="w-3.5 h-3.5 mr-1" />Add Data Contact
-          </Button>
+        <div className="border-t">
+          <div className="px-4 py-1 bg-muted/20 border-b flex items-center justify-between">
+            <span className="text-[11px] font-medium">GIS Files</span>
+            {canEdit && (
+              <Button size="sm" variant="ghost" className="h-5 text-[10px] px-2" onClick={() => setAddingType("gis_files")} data-testid="button-add-gis">
+                <Plus className="w-3 h-3 mr-0.5" />Add
+              </Button>
+            )}
+          </div>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/30">
+                  <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[25%]">Name</TableHead>
+                  <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[30%]">E-Mail</TableHead>
+                  <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[20%]">Office Phone</TableHead>
+                  <TableHead className="py-1.5 px-2 text-[11px] font-semibold border-r border-border/50 w-[20%]">Cell Phone</TableHead>
+                  <TableHead className="py-1.5 px-1 w-16"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {gisEntries.map((entry: any) => (
+                  <InlineEditableRow
+                    key={entry.id}
+                    entry={entry}
+                    onSave={(id, data) => updateMut.mutate({ id, data })}
+                    onDelete={(id) => deleteMut.mutate(id)}
+                    canEdit={canEdit}
+                    columns={dataColumns}
+                  />
+                ))}
+                {gisEntries.length === 0 && addingType !== "gis_files" && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-2 text-center text-xs text-muted-foreground italic">
+                      {canEdit ? 'Click "Add" to add GIS contacts' : "No contacts entered yet"}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {addingType === "gis_files" && (
+                  <InlineNewRow
+                    columns={dataColumns}
+                    onSave={(data) => createMut.mutate({ ...data, contactType: "gis_files" })}
+                    onCancel={() => setAddingType(null)}
+                  />
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </div>
-      )}
-
-      {addingEntry && (
-        <div className="border rounded-lg p-3 bg-muted/30 space-y-3" data-testid="add-contact-form">
-          <h4 className="text-sm font-medium">{form.contactType === "data_contact" ? "Add Data Contact" : "Add Contact"}</h4>
-          <div className="grid grid-cols-2 gap-2">
-            <Input placeholder="Name *" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="h-8 text-sm" data-testid="input-contact-name" />
-            <Input placeholder="Agency" value={form.agency} onChange={e => setForm(p => ({ ...p, agency: e.target.value }))} className="h-8 text-sm" data-testid="input-contact-agency" />
-            <Input placeholder="Title/Rank" value={form.titleRank} onChange={e => setForm(p => ({ ...p, titleRank: e.target.value }))} className="h-8 text-sm" data-testid="input-contact-title" />
-            <Input placeholder="Email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="h-8 text-sm" data-testid="input-contact-email" />
-            <Input placeholder="Office Phone" value={form.officePhone} onChange={e => setForm(p => ({ ...p, officePhone: formatPhone(e.target.value) }))} className="h-8 text-sm" data-testid="input-contact-office" />
-            <Input placeholder="Cell Phone" value={form.cellPhone} onChange={e => setForm(p => ({ ...p, cellPhone: formatPhone(e.target.value) }))} className="h-8 text-sm" data-testid="input-contact-cell" />
-          </div>
-          <div className="flex items-center gap-2">
-            <Checkbox id="dropbox" checked={form.needsDropbox} onCheckedChange={v => setForm(p => ({ ...p, needsDropbox: !!v }))} />
-            <label htmlFor="dropbox" className="text-xs">Needs Dropbox access</label>
-          </div>
-          <div className="flex gap-2">
-            <Button size="sm" onClick={() => createMut.mutate(form)} disabled={!form.name || createMut.isPending} data-testid="button-save-contact">
-              {createMut.isPending ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Check className="w-3 h-3 mr-1" />}Save
-            </Button>
-            <Button size="sm" variant="outline" onClick={resetForm} data-testid="button-cancel-contact">Cancel</Button>
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }
