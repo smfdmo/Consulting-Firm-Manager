@@ -19,7 +19,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   ArrowLeft, Plus, Calendar, DollarSign, MapPin, Globe, Mail, Phone,
   FolderKanban, ListTodo, Users, FileText, Trash2, Clock, Building2, Upload, Loader2,
-  Pencil, UserPlus, Star, ChevronRight, ChevronDown, ArrowUp, ArrowDown,
+  Pencil, UserPlus, Star, ChevronRight, ChevronDown, ArrowUp, ArrowDown, Target, Shield, ClipboardList,
 } from "lucide-react";
 import { getStatusColor, formatCurrency, formatDate, getPriorityColor, formatPhoneNumber } from "@/lib/formatters";
 import { Link, useRoute } from "wouter";
@@ -168,6 +168,16 @@ function ProjectTasksExpanded({ project }: { project: Project }) {
           >
             <Plus className="w-3 h-3 mr-1" />Add Task
           </Button>
+          <Link href={`/strategic-plan/${project.id}`}>
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" data-testid={`link-strategic-plan-${project.id}`}>
+              <Target className="w-3 h-3 mr-1" />Strategic Plan
+            </Button>
+          </Link>
+          <Link href={`/projects/${project.id}/data-collection`}>
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" data-testid={`link-data-collection-${project.id}`}>
+              <ClipboardList className="w-3 h-3 mr-1" />Data Collection
+            </Button>
+          </Link>
           <Link href={`/projects/${project.id}`}>
             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" data-testid={`link-client-project-${project.id}`}>
               <FolderKanban className="w-3 h-3 mr-1" />Full View
